@@ -92,12 +92,12 @@ export function buildEmergencyUnlockRequest(
   reason: string,
   packageAction?: EmergencyPackageAction | null,
   setOutOfService?: boolean,
+  incidentId?: string | null,
 ): EmergencyUnlockRequestDto {
-  // Emergency unlock is not tied to an incident from this screen (issue #15).
   const dto: EmergencyUnlockRequestDto = {
     lockerId,
     compartmentId,
-    incidentId: null,
+    incidentId: incidentId ?? null,
     reason: reason.trim(),
   };
 
@@ -114,6 +114,7 @@ export async function createEmergencyUnlock(
   reason: string,
   packageAction?: EmergencyPackageAction | null,
   setOutOfService?: boolean,
+  incidentId?: string | null,
 ): Promise<EmergencyUnlock> {
   const response = await apiRequest<EmergencyUnlockResponseDto>(
     '/api/emergency-unlocks',
@@ -126,6 +127,7 @@ export async function createEmergencyUnlock(
           reason,
           packageAction,
           setOutOfService,
+          incidentId,
         ),
       ),
     },
