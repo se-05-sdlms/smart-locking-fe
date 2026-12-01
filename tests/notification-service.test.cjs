@@ -75,6 +75,16 @@ test('deep links only use whitelisted operator routes with an encoded entity id'
   assert.equal(service.notificationTarget(notification({ incidentId: 'i-1' }), 'admin'), null);
 });
 
+test('Admin escalation notifications open their incident using the Admin route', () => {
+  const { service } = harness();
+  const escalation = notification({ type: 'IncidentEscalated', incidentId: 'a/b?c' });
+
+  assert.equal(service.notificationTitle(escalation), 'Sự cố đã chuyển cấp');
+  assert.equal(service.notificationTarget(escalation, 'admin'), '/admin/incidents?incident=a%2Fb%3Fc');
+  assert.equal(service.notificationTarget({ ...escalation, incidentId: null }, 'admin'), null);
+  assert.equal(service.notificationTarget(escalation, 'operator'), '/operator/incidents?incident=a%2Fb%3Fc');
+});
+
 test('unread count and local read updates', () => {
   const { service } = harness();
   const list = [notification(), notification({ id: 'n-2' }), notification({ id: 'n-3', isRead: true, readAt: 'x' })];

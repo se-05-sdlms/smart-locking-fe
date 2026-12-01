@@ -149,6 +149,7 @@ export type IncidentDetailDto = IncidentListItemDto & {
   linkedMaintenanceStatus?: string | null;
   nextActionLabel?: string | null;
   allowedActions?: string[] | null;
+  slaEscalationId?: string | null;
 };
 
 export type IncidentSummaryDto = {
@@ -161,6 +162,7 @@ export type IncidentSummaryDto = {
   escalated: number;
   resolved: number;
   overdue: number;
+  awaitingAcknowledgement?: number | null;
 };
 
 export type LockerDispatchIncidentItemDto = {
@@ -220,6 +222,7 @@ export type UpdateIncidentStatusRequestDto = {
   status: IncidentStatusDto;
   notes: string | null;
   resolutionSummary: string | null;
+  expectedSlaEscalationId?: string;
 };
 
 /** `AddIncidentActionRequest`. */
@@ -297,6 +300,7 @@ export type IncidentDetail = IncidentListItem & {
   linkedMaintenanceStatus: string | null;
   nextActionLabel: string | null;
   allowedActions: string[] | null;
+  slaEscalationId: string | null;
 };
 
 export type LockerDispatchIncidentItem = {

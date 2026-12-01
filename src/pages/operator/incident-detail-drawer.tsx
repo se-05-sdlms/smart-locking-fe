@@ -253,7 +253,11 @@ export function IncidentDetailDrawer({
   const [noteError, setNoteError] = useState('');
   const [isSavingNote, setIsSavingNote] = useState(false);
 
-  const [transition, setTransition] = useState<IncidentTransition | null>(null);
+  const [pendingTransition, setPendingTransition] = useState<{
+    status: IncidentTransition;
+    slaEscalationId?: string;
+  } | null>(null);
+  const transition = pendingTransition?.status ?? null;
   const [transitionText, setTransitionText] = useState('');
   const [transitionSubmitted, setTransitionSubmitted] = useState(false);
   const [transitionError, setTransitionError] = useState('');
@@ -326,7 +330,13 @@ export function IncidentDetailDrawer({
   };
 
   const openTransition = (next: IncidentTransition) => {
-    setTransition(next);
+    setPendingTransition({
+      status: next,
+      slaEscalationId:
+        next === 'Investigating'
+          ? (incident?.slaEscalationId ?? undefined)
+          : undefined,
+    });
     setTransitionText('');
     setTransitionSubmitted(false);
     setTransitionError('');
@@ -334,11 +344,11 @@ export function IncidentDetailDrawer({
 
   const closeTransition = () => {
     if (isChangingStatus) return;
-    setTransition(null);
+    setPendingTransition(null);
   };
 
   const isReopeningEscalated =
-    incident?.status === 'Escalated' && transition === 'Investigating';
+    isAdmin && incident?.status === 'Escalated' && transition === 'Investigating';
   const transitionCopy = transition
     ? isReopeningEscalated
       ? {
@@ -367,23 +377,32 @@ export function IncidentDetailDrawer({
     setTransitionError('');
 
     try {
-      const wasOpen = incident.status === 'Open';
+      const slaEscalationId = pendingTransition?.slaEscalationId;
+      const isAcknowledging =
+        incident.status === 'Open' || Boolean(slaEscalationId);
       const updated = await updateIncidentStatus(
         incident.id,
         transition,
         transitionText,
+        slaEscalationId,
       );
       applyUpdate(
         updated,
-        transition === 'Investigating' && wasOpen ? 'acknowledged' : 'other',
+        transition === 'Investigating' && isAcknowledging
+          ? 'acknowledged'
+          : 'other',
       );
       toast.success(INCIDENT_TRANSITION_TEXT[transition].success, {
         description: incident.title,
         indicator: <CircleCheck aria-hidden="true" className="size-5" />,
       });
-      setTransition(null);
+      setPendingTransition(null);
     } catch (error) {
       setTransitionError(getIncidentMutationErrorMessage(error));
+      if (pendingTransition?.slaEscalationId) {
+        reload();
+        onChanged();
+      }
     } finally {
       pending.current = false;
       setIsChangingStatus(false);
@@ -485,7 +504,13 @@ export function IncidentDetailDrawer({
   const rawTransitions = incident
     ? getAllowedTransitions(incident.status, user?.role)
     : [];
-  const transitions = incident
+  const canClaimSlaEscalation =
+    incident?.status === 'Escalated' &&
+    Boolean(incident.slaEscalationId) &&
+    isAllowed('acknowledge');
+  const transitions: IncidentTransition[] = canClaimSlaEscalation
+    ? ['Investigating']
+    : incident
     ? incident.allowedActions !== null
       ? rawTransitions.filter((next) => {
           if (next === 'Investigating') {
@@ -1080,7 +1105,9 @@ export function IncidentDetailDrawer({
                           <Alert.Description>
                             {isAdmin
                               ? 'Sự cố đã chuyển cấp lên Quản trị viên. Bạn có thể tiếp nhận điều tra hoặc đóng giải quyết sự cố này.'
-                              : 'Sự cố đã chuyển cấp lên Quản trị viên xử lý.'}
+                              : canClaimSlaEscalation
+                                ? 'Sự cố tự động chuyển cấp do quá hạn. Bạn có thể tiếp nhận xử lý.'
+                                : 'Sự cố đã chuyển cấp lên Quản trị viên xử lý.'}
                           </Alert.Description>
                         </Alert.Content>
                       </Alert>
@@ -1097,7 +1124,7 @@ export function IncidentDetailDrawer({
                             }
                             onPress={() => openTransition(next)}
                           >
-                            {incident.status === 'Escalated' &&
+                            {isAdmin && incident.status === 'Escalated' &&
                             next === 'Investigating'
                               ? 'Tiếp nhận điều tra'
                               : INCIDENT_TRANSITION_TEXT[next].button}
@@ -1147,9 +1174,11 @@ export function IncidentDetailDrawer({
                       <p className="text-sm text-muted">
                         {incident.status === 'Resolved'
                           ? 'Sự cố đã được giải quyết, không thể ghi thêm hành động.'
-                          : incident.status === 'Escalated'
-                            ? 'Sự cố đã chuyển cấp lên Quản trị viên, nhân viên vận hành không thể ghi thêm hành động.'
-                            : 'Hiện không thể ghi thêm hành động ở trạng thái này.'}
+                          : canClaimSlaEscalation
+                            ? 'Hãy chọn Tiếp nhận xử lý trước khi ghi hành động hoặc giải quyết sự cố.'
+                            : incident.status === 'Escalated'
+                              ? 'Sự cố đã chuyển cấp lên Quản trị viên, nhân viên vận hành không thể ghi thêm hành động.'
+                              : 'Hiện không thể ghi thêm hành động ở trạng thái này.'}
                       </p>
                     )}
 

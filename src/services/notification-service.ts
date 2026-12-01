@@ -30,6 +30,7 @@ const TYPE_TITLES: Record<string, string> = {
   LockerOffline: 'Tủ mất kết nối',
   ParcelStored: 'Bưu kiện đã được gửi vào tủ',
   DeliveryApprovalRequested: 'Yêu cầu duyệt giao hàng',
+  IncidentEscalated: 'Sự cố đã chuyển cấp',
   OverduePaymentSucceeded: 'Thanh toán phí quá hạn thành công',
   OverduePaymentFailed: 'Thanh toán phí quá hạn thất bại',
 };
@@ -69,6 +70,13 @@ export function notificationTarget(
   notification: AppNotification,
   role: AppRole,
 ): string | null {
+  if (
+    role === 'admin' &&
+    notification.type === 'IncidentEscalated' &&
+    notification.incidentId
+  ) {
+    return `/admin/incidents?incident=${encodeURIComponent(notification.incidentId)}`;
+  }
   if (role !== 'operator') return null;
 
   if (notification.incidentId) {

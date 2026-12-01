@@ -174,8 +174,9 @@ export default function OperatorIncidentsPage() {
         : statusFilter
     : activeTab === 'investigating'
       ? 'Investigating'
-      : 'Open';
+      : 'all';
 
+  const awaitingAcknowledgement = !isAdmin && activeTab !== 'investigating';
   const includeResolved = isAdmin
     ? activeTab === 'resolved'
       ? undefined
@@ -191,6 +192,7 @@ export default function OperatorIncidentsPage() {
         requiresSiteVisit:
           siteFilter === 'all' ? undefined : siteFilter === 'site',
         includeResolved,
+        awaitingAcknowledgement,
       }),
     [
       effectiveStatusFilter,
@@ -198,6 +200,7 @@ export default function OperatorIncidentsPage() {
       operatorFilter,
       siteFilter,
       includeResolved,
+      awaitingAcknowledgement,
       isAdmin,
     ],
   );
@@ -226,6 +229,7 @@ export default function OperatorIncidentsPage() {
     operatorFilter,
     siteFilter,
     includeResolved,
+    awaitingAcknowledgement,
     isAdmin,
   ]);
 
@@ -300,10 +304,9 @@ export default function OperatorIncidentsPage() {
   const openTabCount = useMemo(() => {
     if (!isAdmin) {
       return (
+        summaryState.data?.awaitingAcknowledgement ??
         summaryState.data?.open ??
-        (activeTab === 'open'
-          ? incidents.filter((item) => item.status === 'Open').length
-          : 0)
+        (activeTab === 'open' ? incidents.length : 0)
       );
     }
     return summaryState.data
@@ -340,7 +343,7 @@ export default function OperatorIncidentsPage() {
   );
 
   useOperationsRealtime(realtimeLockerIds, refreshAll, undefined, {
-    connectWhenEmpty: isAdmin,
+    connectWhenEmpty: Boolean(user),
   });
 
   const openIncidentById = (incidentId: string) => {
@@ -1201,7 +1204,10 @@ export default function OperatorIncidentsPage() {
                   </p>
                 ) : dispatchModal?.kind === 'complete' ? (
                   <p className="text-sm text-muted">
-                    Chỉ kết thúc chuyến khi tất cả sự cố trong chuyến đã có kết quả hoặc phiếu bảo trì/chuyển cấp tương ứng.
+                    Sự cố trong chuyến cần có kết quả, phiếu bảo trì đang mở
+                    hoặc chuyển cấp thủ công. Với sự cố tự chuyển cấp do quá
+                    hạn, hãy tiếp nhận và ghi hướng xử lý trước khi kết thúc
+                    chuyến.
                   </p>
                 ) : null}
 

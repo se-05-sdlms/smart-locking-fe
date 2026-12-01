@@ -248,6 +248,7 @@ export function mapIncidentDetail(dto: IncidentDetailDto): IncidentDetail {
     linkedMaintenanceStatus: dto.linkedMaintenanceStatus ?? null,
     nextActionLabel: dto.nextActionLabel ?? null,
     allowedActions: Array.isArray(dto.allowedActions) ? dto.allowedActions : null,
+    slaEscalationId: dto.slaEscalationId ?? null,
   };
 }
 
@@ -401,6 +402,7 @@ export type IncidentListFilters = {
   assignedOperatorUserId?: string;
   requiresSiteVisit?: boolean;
   includeResolved?: boolean;
+  awaitingAcknowledgement?: boolean;
 };
 
 export async function listOperatorIncidents(
@@ -418,6 +420,8 @@ export async function listOperatorIncidents(
     params.set('requiresSiteVisit', String(extra.requiresSiteVisit));
   if (extra?.includeResolved !== undefined)
     params.set('includeResolved', String(extra.includeResolved));
+  if (extra?.awaitingAcknowledgement)
+    params.set('awaitingAcknowledgement', 'true');
 
   const qs = params.toString();
   const query = qs ? `?${qs}` : '';
@@ -466,12 +470,16 @@ export async function updateIncidentStatus(
   incidentId: string,
   transition: IncidentTransition,
   text: string,
+  expectedSlaEscalationId?: string,
 ): Promise<IncidentDetail> {
+  const body = buildIncidentStatusRequest(transition, text);
+  if (expectedSlaEscalationId)
+    body.expectedSlaEscalationId = expectedSlaEscalationId;
   const response = await apiRequest<IncidentDetailDto>(
     `/api/operator/incidents/${encodeURIComponent(incidentId)}/status`,
     {
       method: 'PATCH',
-      body: JSON.stringify(buildIncidentStatusRequest(transition, text)),
+      body: JSON.stringify(body),
     },
   );
 

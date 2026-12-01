@@ -628,7 +628,7 @@ test('updateLockerDispatchEta PATCHes /eta and preserves null ETA when omitted',
 // Behavioral UI harness for OperatorIncidentsPage & shared Departure/ETA dialog
 // ---------------------------------------------------------------------------
 
-function mountIncidentsPage({ role = 'LockerOperator', userId = 'op-1', request, signalr = null }) {
+function mountIncidentsPage({ role = 'LockerOperator', userId = 'op-1', request, signalr = null, initialSearch = '' }) {
   const vm = require('node:vm');
   const componentSlots = new Map();
   const effects = [];
@@ -763,7 +763,7 @@ function mountIncidentsPage({ role = 'LockerOperator', userId = 'op-1', request,
   }
 
   const cache = new Map();
-  let searchParams = new URLSearchParams();
+  let searchParams = new URLSearchParams(initialSearch);
   function compile(filePath) {
     if (cache.has(filePath)) return cache.get(filePath).exports;
     const mod = { exports: {} };
@@ -911,7 +911,7 @@ test('operator page renders 3 tabs, keeps drawer open & switches to Đang xử l
       if (url.startsWith('/api/operator/incidents/summary')) {
         return { total: 1, open: openList.length, investigating: investigatingList.length, queuedForSiteVisit: 0, enRoute: 0, onSite: 0, escalated: 0, resolved: 0, overdue: 0 };
       }
-      if (url.startsWith('/api/operator/incidents?status=Open')) return openList;
+      if (url.startsWith('/api/operator/incidents?awaitingAcknowledgement=true')) return openList;
       if (url.startsWith('/api/operator/incidents?status=Investigating')) return investigatingList;
       if (url.startsWith('/api/operator/dispatches')) return [];
       if (url === '/api/incidents/inc-open-1') return detailBase;
@@ -940,7 +940,7 @@ test('operator page renders 3 tabs, keeps drawer open & switches to Đang xử l
   const tabs = h.find('Tabs.Tab');
   assert.deepEqual(tabs.map((tab) => tab.props.id), ['open', 'investigating', 'dispatch']);
   assert.equal(h.find('Tabs')[0].props.selectedKey, 'open');
-  assert.ok(apiCalls.some((c) => c.url === '/api/operator/incidents?status=Open'));
+  assert.ok(apiCalls.some((c) => c.url === '/api/operator/incidents?awaitingAcknowledgement=true'));
   assert.equal(apiCalls.some((c) => c.url.includes('assignedOperatorUserId')), false);
 
   // Filter by INC keyword and open drawer
@@ -976,6 +976,87 @@ test('operator page renders 3 tabs, keeps drawer open & switches to Đang xử l
   h.buttonExact('Lưu hành động').props.onPress();
   await h.flush();
   assert.equal(h.find('Tabs')[0].props.selectedKey, 'open');
+});
+
+test('Admin notification deep link opens the incident drawer even when the incident is absent from the current list', async (t) => {
+  const detail = detailDto({ id: 'inc-bell', title: 'Phiếu mở từ chuông Admin', status: 3 });
+  const h = mountIncidentsPage({
+    role: 'Administrator',
+    userId: 'admin-1',
+    initialSearch: '?incident=inc-bell',
+    request: async (url) => {
+      if (url === '/api/incidents/inc-bell') return detail;
+      if (url === '/api/operator/incidents/summary') {
+        return {
+          total: 0, open: 0, investigating: 0, queuedForSiteVisit: 0,
+          enRoute: 0, onSite: 0, escalated: 0, resolved: 0, overdue: 0,
+        };
+      }
+      return [];
+    },
+  });
+  t.after(() => h.unmount());
+  await h.flush();
+
+  assert.equal(h.find('Tabs')[0].props.selectedKey, 'incidents');
+  assert.equal(h.find('Drawer')[0].props.isOpen, true);
+  assert.match(h.text(), /Phiếu mở từ chuông Admin/);
+});
+
+test('operator claims an SLA escalation from Cần tiếp nhận and moves to Đang xử lý', async (t) => {
+  let accepted = false;
+  const detail = detailDto({
+    id: 'inc-sla-1',
+    status: 3,
+    referenceCode: 'INC-SLA-1',
+    title: 'Sự cố tự chuyển cấp',
+    slaEscalationId: 'sla-action-1',
+    allowedActions: ['acknowledge'],
+  });
+  const acceptedDetail = { ...detail, status: 1, slaEscalationId: null, allowedActions: ['add_note', 'resolve'] };
+  const h = mountIncidentsPage({
+    role: 'LockerOperator',
+    userId: 'op-1',
+    request: async (url, options = {}) => {
+      if (url === '/api/operator/incidents/summary') {
+        return {
+          total: 1, open: 0, awaitingAcknowledgement: accepted ? 0 : 1,
+          investigating: accepted ? 1 : 0, queuedForSiteVisit: 0,
+          enRoute: 0, onSite: 0, escalated: accepted ? 0 : 1, resolved: 0, overdue: 1,
+        };
+      }
+      if (url === '/api/operator/incidents?awaitingAcknowledgement=true') return accepted ? [] : [detail];
+      if (url === '/api/operator/incidents?status=Investigating') return accepted ? [acceptedDetail] : [];
+      if (url === '/api/operator/dispatches') return [];
+      if (url === '/api/incidents/inc-sla-1') return accepted ? acceptedDetail : detail;
+      if (url === '/api/operator/incidents/inc-sla-1/status') {
+        assert.equal(options.method, 'PATCH');
+        assert.deepEqual(JSON.parse(options.body), {
+          status: 1, notes: null, resolutionSummary: null, expectedSlaEscalationId: 'sla-action-1',
+        });
+        accepted = true;
+        return acceptedDetail;
+      }
+      throw new Error(`Unexpected URL ${url}`);
+    },
+  });
+  t.after(() => h.unmount());
+  await h.flush();
+  assert.match(h.text(), /Cần tiếp nhận \(1\)/);
+  h.button('Chi tiết').props.onPress();
+  await h.flush();
+  assert.match(h.text(), /Hãy chọn Tiếp nhận xử lý trước khi ghi hành động hoặc giải quyết sự cố/);
+  assert.doesNotMatch(h.text(), /nhân viên vận hành không thể ghi thêm hành động/);
+  h.buttonExact('Tiếp nhận xử lý').props.onPress();
+  await h.flush();
+  h.buttonExact('Tiếp nhận').props.onPress();
+  await h.flush();
+  assert.equal(h.find('Tabs')[0].props.selectedKey, 'investigating');
+  assert.match(h.text(), /Cần tiếp nhận \(0\)/);
+  assert.match(h.text(), /Đang xử lý \(1\)/);
+  assert.ok(h.buttonExact('Đánh dấu đã giải quyết'));
+  assert.ok(h.buttonExact('Lưu hành động'));
+  assert.doesNotMatch(h.text(), /Hãy chọn Tiếp nhận xử lý trước khi/);
 });
 
 test('both dispatch queue and detail drawer share the departure/ETA dialog and use server-computed ETA', async (t) => {
@@ -2320,25 +2401,59 @@ test('admin realtime stays connected when only Resolved history exists, updates 
   assert.ok(h.text().includes('INC-RECONN-010'));
 });
 
-test('operator realtime keeps default opt-in behavior and does not connect when lockerIds is empty', async (t) => {
+test('operator Đang xử lý updates from an Admin acceptance while rows and dispatches are empty', async (t) => {
   const signalr = createSignalrMock();
+  let accepted = false;
+  const incident = listItemDto({
+    id: 'inc-admin-claim',
+    referenceCode: 'INC-ADMIN-CLAIM',
+    lockerId: 'locker-sla',
+    status: 3,
+  });
   const h = mountIncidentsPage({
     role: 'LockerOperator',
     userId: 'op-1',
     signalr,
     request: async (url) => {
       if (url.startsWith('/api/operator/incidents/summary')) {
-        return { total: 0, open: 0, investigating: 0, queuedForSiteVisit: 0, enRoute: 0, onSite: 0, escalated: 0, resolved: 0, overdue: 0 };
+        return {
+          total: 1, open: 0, awaitingAcknowledgement: accepted ? 0 : 1,
+          investigating: accepted ? 1 : 0, queuedForSiteVisit: 0, enRoute: 0,
+          onSite: 0, escalated: accepted ? 0 : 1, resolved: 0, overdue: 1,
+        };
       }
       if (url === '/api/operator/dispatches') return [];
-      if (url.startsWith('/api/operator/incidents?status=Open')) return [];
+      if (url === '/api/operator/incidents?awaitingAcknowledgement=true') return accepted ? [] : [incident];
+      if (url === '/api/operator/incidents?status=Investigating') return accepted ? [{ ...incident, status: 1 }] : [];
       throw new Error(`Unexpected URL ${url}`);
     },
   });
   t.after(() => h.unmount());
   await h.flush();
+  h.find('Tabs')[0].props.onSelectionChange('investigating');
+  await h.flush();
 
-  assert.equal(signalr.connections.length, 0);
+  assert.equal(signalr.connections.length, 1);
+  const connection = signalr.connections[0];
+  assert.equal(connection.stopCalls, 0);
+  assert.match(h.text(), /Cần tiếp nhận \(1\)/);
+  assert.match(h.text(), /Đang xử lý \(0\)/);
+  assert.doesNotMatch(h.text(), /INC-ADMIN-CLAIM/);
+
+  accepted = true;
+  connection.emit('operationUpdated', {
+    type: 'IncidentUpdated',
+    entityId: incident.id,
+    lockerId: incident.lockerId,
+    status: 'Investigating',
+  });
+  await new Promise((resolve) => setTimeout(resolve, 130));
+  await h.flush();
+  assert.equal(signalr.connections.length, 1);
+  assert.equal(connection.stopCalls, 0);
+  assert.match(h.text(), /Cần tiếp nhận \(0\)/);
+  assert.match(h.text(), /Đang xử lý \(1\)/);
+  assert.match(h.text(), /INC-ADMIN-CLAIM/);
 });
 
 test('detail action buttons use "Chi tiết sự cố {mã}" for identical-title rows and tabs/summary wrap for 320px reflow', async (t) => {
