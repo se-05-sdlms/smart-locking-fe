@@ -102,6 +102,9 @@ type DepartureModalState = {
   dispatch: LockerDispatchQueueItem;
 } | null;
 
+const INCIDENT_TAB_CLASS =
+  '!h-auto min-h-8 !w-auto max-w-full flex-1 basis-[calc(50%-0.25rem)] justify-center px-3 py-1.5 text-center leading-snug whitespace-normal sm:flex-initial sm:basis-auto sm:whitespace-nowrap';
+
 export default function OperatorIncidentsPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'Administrator';
@@ -477,17 +480,17 @@ export default function OperatorIncidentsPage() {
           return (
           <Card
             key={dispatch.id}
-            className={
+            className={`min-w-0 ${
               dispatch.isOverdue
                 ? 'border border-danger/50'
                 : dispatch.status === 'EnRoute' || dispatch.status === 'OnSite'
                   ? 'border border-accent/40'
-                  : undefined
-            }
+                  : ''
+            }`}
           >
             <Card.Content className="space-y-4 p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-muted">
                       #{index + 1}
@@ -738,7 +741,7 @@ export default function OperatorIncidentsPage() {
     }
 
     return (
-      <Table>
+      <Table className="w-full min-w-0 max-w-full">
         <Table.ScrollContainer>
           <Table.Content aria-label="Danh sách sự cố">
             <Table.Header>
@@ -810,7 +813,7 @@ export default function OperatorIncidentsPage() {
                   </Table.Cell>
                   <Table.Cell>
                     <Button
-                      aria-label={`Xem sự cố ${incident.title}`}
+                      aria-label={`Chi tiết sự cố ${incident.referenceCode}`}
                       size="sm"
                       variant="ghost"
                       onPress={() => openIncidentById(incident.id)}
@@ -829,9 +832,9 @@ export default function OperatorIncidentsPage() {
   };
 
   return (
-    <section className="mx-auto flex w-full max-w-[1440px] flex-col gap-5">
+    <section className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-col gap-5">
       {summary ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {[
             { label: 'Mới tiếp nhận', value: summary.open, tone: 'text-accent' },
             {
@@ -860,9 +863,9 @@ export default function OperatorIncidentsPage() {
               tone: 'text-success',
             },
           ].map((kpi) => (
-            <Card key={kpi.label}>
+            <Card key={kpi.label} className="min-w-0">
               <Card.Content className="p-3.5">
-                <p className="text-xs text-muted">{kpi.label}</p>
+                <p className="break-words text-xs text-muted">{kpi.label}</p>
                 <p className={`mt-1 text-2xl font-bold ${kpi.tone}`}>
                   {kpi.value}
                 </p>
@@ -872,39 +875,43 @@ export default function OperatorIncidentsPage() {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <Tabs
+          className="w-full min-w-0 max-w-full sm:w-auto"
           selectedKey={activeTab}
           onSelectionChange={(key) => setActiveTab(key as IncidentPageTab)}
         >
-          <Tabs.ListContainer>
-            <Tabs.List aria-label="Chế độ xem sự cố">
+          <Tabs.ListContainer className="w-full min-w-0 max-w-full">
+            <Tabs.List
+              aria-label="Chế độ xem sự cố"
+              className="!flex !w-full !min-w-0 !flex-wrap items-stretch gap-1 sm:!w-auto sm:!flex-nowrap"
+            >
               {isAdmin ? (
                 <>
-                  <Tabs.Tab id="dispatch">
+                  <Tabs.Tab className={INCIDENT_TAB_CLASS} id="dispatch">
                     Cần điều phối ({dispatches.length})
                     <Tabs.Indicator />
                   </Tabs.Tab>
-                  <Tabs.Tab id="incidents">
+                  <Tabs.Tab className={INCIDENT_TAB_CLASS} id="incidents">
                     Sự cố đang mở ({openTabCount})
                     <Tabs.Indicator />
                   </Tabs.Tab>
-                  <Tabs.Tab id="resolved">
+                  <Tabs.Tab className={INCIDENT_TAB_CLASS} id="resolved">
                     Đã giải quyết ({resolvedTabCount})
                     <Tabs.Indicator />
                   </Tabs.Tab>
                 </>
               ) : (
                 <>
-                  <Tabs.Tab id="open">
+                  <Tabs.Tab className={INCIDENT_TAB_CLASS} id="open">
                     Cần tiếp nhận ({openTabCount})
                     <Tabs.Indicator />
                   </Tabs.Tab>
-                  <Tabs.Tab id="investigating">
+                  <Tabs.Tab className={INCIDENT_TAB_CLASS} id="investigating">
                     Đang xử lý ({investigatingTabCount})
                     <Tabs.Indicator />
                   </Tabs.Tab>
-                  <Tabs.Tab id="dispatch">
+                  <Tabs.Tab className={INCIDENT_TAB_CLASS} id="dispatch">
                     Chuyến đến tủ ({dispatches.length})
                     <Tabs.Indicator />
                   </Tabs.Tab>

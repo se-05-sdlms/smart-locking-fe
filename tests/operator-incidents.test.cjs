@@ -2340,3 +2340,42 @@ test('operator realtime keeps default opt-in behavior and does not connect when 
 
   assert.equal(signalr.connections.length, 0);
 });
+
+test('detail action buttons use "Chi tiết sự cố {mã}" for identical-title rows and tabs/summary wrap for 320px reflow', async (t) => {
+  const h = mountIncidentsPage({
+    role: 'Administrator',
+    userId: 'admin-1',
+    request: async (url) => {
+      if (url.startsWith('/api/operator/incidents/summary')) {
+        return { total: 2, open: 2, investigating: 0, queuedForSiteVisit: 0, enRoute: 0, onSite: 0, escalated: 0, resolved: 0, overdue: 0 };
+      }
+      if (url === '/api/operator/dispatches') return [];
+      if (url.startsWith('/api/Users?')) return { items: [] };
+      if (url === '/api/operator/incidents?includeResolved=false') {
+        return [
+          listItemDto({ id: 'inc-1', referenceCode: 'INC-AAA11111', title: 'Shipper báo sự cố: Vấn đề khác' }),
+          listItemDto({ id: 'inc-2', referenceCode: 'INC-BBB22222', title: 'Shipper báo sự cố: Vấn đề khác' }),
+        ];
+      }
+      throw new Error(`Unexpected URL ${url}`);
+    },
+  });
+  t.after(() => h.unmount());
+  await h.flush();
+
+  h.find('Tabs')[0].props.onSelectionChange('incidents');
+  await h.flush();
+
+  const detailButtons = h.buttons('Chi tiết');
+  assert.deepEqual(
+    detailButtons.map((btn) => btn.props['aria-label']),
+    ['Chi tiết sự cố INC-AAA11111', 'Chi tiết sự cố INC-BBB22222'],
+  );
+
+  const tabList = h.find('Tabs.List')[0];
+  assert.ok((tabList.props.className ?? '').includes('!flex-wrap'));
+  assert.ok((tabList.props.className ?? '').includes('sm:!flex-nowrap'));
+  const tabs = h.find('Tabs.Tab');
+  assert.equal(tabs.length, 3);
+  assert.ok(tabs.every((tab) => (tab.props.className ?? '').includes('whitespace-normal')));
+});

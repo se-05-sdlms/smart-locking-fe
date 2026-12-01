@@ -160,7 +160,7 @@ export default function LoginPage() {
               </p>
             )}
             <Button
-              className="mt-7 w-full"
+              className="mt-7 w-full bg-[#0068CC] text-[#FCFCFC] [--button-bg:#0068CC] [--button-bg-hover:#0055AA] [--button-bg-pressed:#004A94] [--button-fg:#FCFCFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0068CC]"
               isDisabled={isSubmitting}
               type="submit"
               variant="primary"
