@@ -103,7 +103,7 @@ type DepartureModalState = {
 } | null;
 
 const INCIDENT_TAB_CLASS =
-  '!h-auto min-h-8 !w-auto max-w-full flex-1 basis-[calc(50%-0.25rem)] justify-center px-3 py-1.5 text-center leading-snug whitespace-normal sm:flex-initial sm:basis-auto sm:whitespace-nowrap';
+  '!h-auto min-h-8 !w-auto max-w-full flex-1 basis-[calc(50%-0.25rem)] justify-center px-3 py-1.5 text-center leading-snug whitespace-normal text-[#52525B] hover:text-[#18181B] hover:opacity-100 data-[hovered=true]:text-[#18181B] data-[hovered=true]:opacity-100 focus-visible:text-[#18181B] focus-visible:opacity-100 focus-visible:ring-[#0068CC] data-[focus-visible=true]:text-[#18181B] data-[focus-visible=true]:opacity-100 data-[focus-visible=true]:ring-[#0068CC] data-[selected=true]:text-segment-foreground sm:flex-initial sm:basis-auto sm:whitespace-nowrap';
 
 export default function OperatorIncidentsPage() {
   const { user } = useAuth();

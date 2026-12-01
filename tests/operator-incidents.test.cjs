@@ -2379,3 +2379,82 @@ test('detail action buttons use "Chi tiết sự cố {mã}" for identical-title
   assert.equal(tabs.length, 3);
   assert.ok(tabs.every((tab) => (tab.props.className ?? '').includes('whitespace-normal')));
 });
+
+test('operator and admin tabs apply >=4.5:1 unselected/hover/focus contrast classes while preserving 320px reflow and tab switching', async (t) => {
+  const expectedClasses = [
+    'text-[#52525B]',
+    'hover:text-[#18181B]',
+    'hover:opacity-100',
+    'data-[hovered=true]:text-[#18181B]',
+    'data-[hovered=true]:opacity-100',
+    'focus-visible:text-[#18181B]',
+    'focus-visible:opacity-100',
+    'focus-visible:ring-[#0068CC]',
+    'data-[focus-visible=true]:text-[#18181B]',
+    'data-[focus-visible=true]:opacity-100',
+    'data-[focus-visible=true]:ring-[#0068CC]',
+    'data-[selected=true]:text-segment-foreground',
+    'whitespace-normal',
+    'basis-[calc(50%-0.25rem)]',
+  ];
+
+  const assertTabsConform = (h, expectedIds) => {
+    const tabList = h.find('Tabs.List')[0];
+    assert.ok((tabList.props.className ?? '').includes('!flex-wrap'));
+    assert.ok((tabList.props.className ?? '').includes('sm:!flex-nowrap'));
+    const tabs = h.find('Tabs.Tab');
+    assert.deepEqual(
+      tabs.map((tab) => tab.props.id),
+      expectedIds,
+    );
+    for (const tab of tabs) {
+      const cls = tab.props.className ?? '';
+      for (const token of expectedClasses) {
+        assert.ok(cls.includes(token), `Tab ${tab.props.id} missing class ${token}`);
+      }
+    }
+  };
+
+  const op = mountIncidentsPage({
+    role: 'LockerOperator',
+    userId: 'op-1',
+    request: async (url) => {
+      if (url.startsWith('/api/operator/incidents/summary')) {
+        return { total: 0, open: 0, investigating: 0, queuedForSiteVisit: 0, enRoute: 0, onSite: 0, escalated: 0, resolved: 0, overdue: 0 };
+      }
+      if (url.startsWith('/api/operator/incidents')) return [];
+      if (url === '/api/operator/dispatches') return [];
+      throw new Error(`Unexpected URL ${url}`);
+    },
+  });
+  t.after(() => op.unmount());
+  await op.flush();
+
+  assertTabsConform(op, ['open', 'investigating', 'dispatch']);
+  op.find('Tabs')[0].props.onSelectionChange('dispatch');
+  await op.flush();
+  assert.equal(op.find('Tabs')[0].props.selectedKey, 'dispatch');
+  assertTabsConform(op, ['open', 'investigating', 'dispatch']);
+
+  const admin = mountIncidentsPage({
+    role: 'Administrator',
+    userId: 'admin-1',
+    request: async (url) => {
+      if (url.startsWith('/api/operator/incidents/summary')) {
+        return { total: 0, open: 0, investigating: 0, queuedForSiteVisit: 0, enRoute: 0, onSite: 0, escalated: 0, resolved: 0, overdue: 0 };
+      }
+      if (url.startsWith('/api/operator/incidents')) return [];
+      if (url === '/api/operator/dispatches') return [];
+      if (url.startsWith('/api/Users?')) return { items: [] };
+      throw new Error(`Unexpected URL ${url}`);
+    },
+  });
+  t.after(() => admin.unmount());
+  await admin.flush();
+
+  assertTabsConform(admin, ['dispatch', 'incidents', 'resolved']);
+  admin.find('Tabs')[0].props.onSelectionChange('resolved');
+  await admin.flush();
+  assert.equal(admin.find('Tabs')[0].props.selectedKey, 'resolved');
+  assertTabsConform(admin, ['dispatch', 'incidents', 'resolved']);
+});
