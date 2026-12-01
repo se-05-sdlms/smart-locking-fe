@@ -8,15 +8,39 @@ import { readAuthSession } from '@/auth/auth-storage';
 import { getApiUrl } from '@/config/api';
 import { parseRealtimeEvent } from '@/services/locker-realtime-events';
 
+export type UseOperationsRealtimeOptions = {
+  /**
+   * Keep the Operations Hub connection open via the user group even when
+   * `lockerIds` is empty (e.g., Admin views receiving `operationUpdated`
+   * broadcasts while no active lockers are currently listed).
+   */
+  connectWhenEmpty?: boolean;
+};
+
+type ActiveRealtimeConnection = {
+  connection: HubConnection;
+  connected: boolean;
+  subscribedIds: Set<string>;
+  subscribeCurrent: () => Promise<void>;
+};
+
 export function useOperationsRealtime(
   lockerIds: string[],
   refresh: () => void,
   /** Optional: receives each validated event (alerts, toasts) before the refresh. */
   onEvent?: (event: LockerRealtimeEvent) => void,
+  options?: UseOperationsRealtimeOptions,
 ) {
+  const connectWhenEmpty = options?.connectWhenEmpty ?? false;
+  const normalizedLockerIds = [...new Set(lockerIds.filter(Boolean))].sort();
+  const lockerKey = normalizedLockerIds.join(',');
+  const shouldConnect = Boolean(lockerKey) || connectWhenEmpty;
   const refreshRef = useRef(refresh);
   const onEventRef = useRef(onEvent);
-  const lockerKey = [...lockerIds].sort().join(',');
+  const lockerKeyRef = useRef(lockerKey);
+  const activeConnectionRef = useRef<ActiveRealtimeConnection | null>(null);
+
+  lockerKeyRef.current = lockerKey;
 
   useEffect(() => {
     refreshRef.current = refresh;
@@ -24,11 +48,12 @@ export function useOperationsRealtime(
   }, [refresh, onEvent]);
 
   useEffect(() => {
-    if (!lockerKey) return;
+    if (!shouldConnect) return;
 
     let disposed = false;
-    let retryTimer: number | undefined;
-    let refreshTimer: number | undefined;
+    let needsRefreshOnStart = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const connection = new HubConnectionBuilder()
       .withUrl(getApiUrl('/hubs/operations'), {
         accessTokenFactory: () => readAuthSession()?.accessToken ?? '',
@@ -39,56 +64,143 @@ export function useOperationsRealtime(
       .withAutomaticReconnect([0, 2_000, 10_000, 30_000])
       .build();
 
-    const subscribe = async (activeConnection: HubConnection) => {
-      await Promise.allSettled(
-        lockerKey
-          .split(',')
-          .map((lockerId) =>
-            activeConnection.invoke('SubscribeLocker', lockerId),
+    const activeEntry: ActiveRealtimeConnection = {
+      connection,
+      connected: false,
+      subscribedIds: new Set(),
+      subscribeCurrent: async () => {
+        if (disposed || !activeEntry.connected) return;
+
+        const targetIds = lockerKeyRef.current
+          ? lockerKeyRef.current.split(',').filter(Boolean)
+          : [];
+        const targetSet = new Set(targetIds);
+
+        for (const existingId of activeEntry.subscribedIds) {
+          if (!targetSet.has(existingId)) {
+            activeEntry.subscribedIds.delete(existingId);
+          }
+        }
+
+        const pendingIds = targetIds.filter(
+          (lockerId) => !activeEntry.subscribedIds.has(lockerId),
+        );
+
+        if (pendingIds.length === 0) return;
+
+        const results = await Promise.allSettled(
+          pendingIds.map((lockerId) =>
+            connection.invoke('SubscribeLocker', lockerId),
           ),
-      );
+        );
+
+        results.forEach((result, index) => {
+          if (result.status === 'fulfilled') {
+            activeEntry.subscribedIds.add(pendingIds[index]);
+          }
+        });
+      },
     };
+
+    activeConnectionRef.current = activeEntry;
+
     const queueRefresh = () => {
-      if (refreshTimer) window.clearTimeout(refreshTimer);
-      refreshTimer = window.setTimeout(() => refreshRef.current(), 100);
+      if (disposed) return;
+
+      if (refreshTimer) globalThis.clearTimeout(refreshTimer);
+      refreshTimer = globalThis.setTimeout(() => {
+        if (!disposed) refreshRef.current();
+      }, 100);
     };
     const scheduleStart = () => {
       if (disposed) return;
-      if (retryTimer) window.clearTimeout(retryTimer);
-      retryTimer = window.setTimeout(() => void start(), 5_000);
+
+      if (retryTimer) globalThis.clearTimeout(retryTimer);
+      retryTimer = globalThis.setTimeout(() => {
+        if (!disposed) void start();
+      }, 5_000);
     };
     const start = async () => {
+      if (disposed) return;
+
       try {
         await connection.start();
-        await subscribe(connection);
+
+        if (disposed) {
+          await connection.stop();
+          return;
+        }
+
+        activeEntry.connected = true;
+        activeEntry.subscribedIds.clear();
+        await activeEntry.subscribeCurrent();
+
+        if (needsRefreshOnStart) {
+          needsRefreshOnStart = false;
+          queueRefresh();
+        }
       } catch {
+        activeEntry.connected = false;
+        activeEntry.subscribedIds.clear();
         await connection.stop();
-        scheduleStart();
+        if (!disposed) {
+          needsRefreshOnStart = true;
+          scheduleStart();
+        }
       }
     };
 
     connection.on('operationUpdated', (payload: unknown) => {
+      if (disposed) return;
+
       const event = parseRealtimeEvent(payload);
 
       if (event) onEventRef.current?.(event);
       queueRefresh();
     });
     connection.onreconnected(() => {
-      void subscribe(connection)
+      if (disposed) return;
+
+      activeEntry.connected = true;
+      activeEntry.subscribedIds.clear();
+      void activeEntry
+        .subscribeCurrent()
         .then(queueRefresh)
         .catch(() => undefined);
     });
     connection.onclose(() => {
+      if (disposed) return;
+
+      activeEntry.connected = false;
+      activeEntry.subscribedIds.clear();
+      needsRefreshOnStart = true;
       scheduleStart();
     });
     void start();
 
     return () => {
       disposed = true;
-      if (retryTimer) window.clearTimeout(retryTimer);
-      if (refreshTimer) window.clearTimeout(refreshTimer);
+      activeEntry.connected = false;
+      activeEntry.subscribedIds.clear();
+
+      if (activeConnectionRef.current === activeEntry) {
+        activeConnectionRef.current = null;
+      }
+
+      if (retryTimer) globalThis.clearTimeout(retryTimer);
+      if (refreshTimer) globalThis.clearTimeout(refreshTimer);
       connection.off('operationUpdated');
       void connection.stop();
     };
-  }, [lockerKey]);
+  }, [shouldConnect]);
+
+  useEffect(() => {
+    if (!shouldConnect) return;
+
+    const activeEntry = activeConnectionRef.current;
+
+    if (!activeEntry?.connected) return;
+
+    void activeEntry.subscribeCurrent().catch(() => undefined);
+  }, [lockerKey, shouldConnect]);
 }

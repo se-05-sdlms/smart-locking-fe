@@ -628,7 +628,7 @@ test('updateLockerDispatchEta PATCHes /eta and preserves null ETA when omitted',
 // Behavioral UI harness for OperatorIncidentsPage & shared Departure/ETA dialog
 // ---------------------------------------------------------------------------
 
-function mountIncidentsPage({ role = 'LockerOperator', userId = 'op-1', request }) {
+function mountIncidentsPage({ role = 'LockerOperator', userId = 'op-1', request, signalr = null }) {
   const vm = require('node:vm');
   const componentSlots = new Map();
   const effects = [];
@@ -787,6 +787,7 @@ function mountIncidentsPage({ role = 'LockerOperator', userId = 'op-1', request 
       crypto: globalThis.crypto,
       setTimeout,
       clearTimeout,
+      globalThis: { setTimeout, clearTimeout },
       require(id) {
         if (id === 'react') return react;
         if (id === 'react/jsx-runtime') return { jsx: tag, jsxs: tag, Fragment: 'Fragment' };
@@ -805,7 +806,17 @@ function mountIncidentsPage({ role = 'LockerOperator', userId = 'op-1', request 
         if (id.startsWith('@gravity-ui/icons/')) return uiComp(id);
         if (id === '@/auth/auth-context') return { useAuth: () => ({ user: { id: userId, role } }) };
         if (id === '@/services/api-client') return { ApiError, apiRequest: request };
-        if (id === '@/hooks/use-operations-realtime') return { useOperationsRealtime: () => {} };
+        if (id === '@/hooks/use-operations-realtime') {
+          return signalr
+            ? compile(path.join(__dirname, '../src/hooks/use-operations-realtime.ts'))
+            : { useOperationsRealtime: () => {} };
+        }
+        if (id === '@microsoft/signalr' && signalr) return signalr;
+        if (id === '@/auth/auth-storage') return { readAuthSession: () => ({ accessToken: 'test-token' }) };
+        if (id === '@/config/api') return { getApiUrl: (p) => p };
+        if (id === '@/services/locker-realtime-events') {
+          return compile(path.join(__dirname, '../src/services/locker-realtime-events.ts'));
+        }
         if (id === '@/services/maintenance-service') return { maintenanceFormHref: () => '/maintenance/new' };
         if (id === '@/services/operator-locker-service') return { getLockerDetail: async () => ({ compartments: [] }) };
         if (id === './emergency-unlock-dialog') return { EmergencyUnlockDialog: uiComp('EmergencyUnlockDialog') };
@@ -1132,9 +1143,9 @@ test('admin page preserves Cần điều phối and Sự cố đang mở tabs wi
   await h.flush();
 
   const tabs = h.find('Tabs.Tab');
-  assert.deepEqual(tabs.map((tab) => tab.props.id), ['dispatch', 'incidents']);
+  assert.deepEqual(tabs.map((tab) => tab.props.id), ['dispatch', 'incidents', 'resolved']);
   assert.equal(h.find('Tabs')[0].props.selectedKey, 'dispatch');
-  assert.ok(calls.some((u) => u === '/api/operator/incidents'));
+  assert.ok(calls.some((u) => u === '/api/operator/incidents?includeResolved=false'));
 });
 
 test('operator starts site visit from acknowledged remote ticket and preserves idempotencyKey until ETA changes', async (t) => {
@@ -1803,4 +1814,529 @@ test('dispatch queue hides Bắt đầu đến tủ when incidents=[] empty payl
   await blockedH.flush();
   assert.equal(blockedH.buttonExact('Bắt đầu đến tủ'), undefined);
   assert.ok(blockedH.text().includes('Nhân viên Minh'));
+});
+
+
+test('listOperatorIncidents only sends includeResolved when explicitly provided and canAddIncidentAction respects Escalated role', async () => {
+  const calls = [];
+  const { service } = harness(async (url) => {
+    calls.push(url);
+    return [];
+  });
+
+  await service.listOperatorIncidents('all');
+  await service.listOperatorIncidents('all', undefined, { includeResolved: false });
+  await service.listOperatorIncidents('Resolved');
+
+  assert.deepEqual(calls, [
+    '/api/operator/incidents',
+    '/api/operator/incidents?includeResolved=false',
+    '/api/operator/incidents?status=Resolved',
+  ]);
+
+  assert.equal(service.canAddIncidentAction('Escalated', 'Administrator'), true);
+  assert.equal(service.canAddIncidentAction('Escalated', 'LockerOperator'), false);
+  assert.equal(service.canAddIncidentAction('Escalated'), true);
+  assert.equal(service.canAddIncidentAction('Resolved', 'Administrator'), false);
+});
+
+test('admin detail drawer on Escalated allows note action and shows reopen CTA without resolved copy; operator & resolved show status-specific copy', async (t) => {
+  const adminCalls = [];
+  const adminH = mountIncidentsPage({
+    role: 'Administrator',
+    userId: 'admin-1',
+    request: async (url, options = {}) => {
+      adminCalls.push({ url, method: options.method ?? 'GET', body: options.body ? JSON.parse(options.body) : null });
+      if (url.startsWith('/api/operator/incidents/summary')) {
+        return { total: 2, open: 0, investigating: 0, queuedForSiteVisit: 0, enRoute: 0, onSite: 0, escalated: 1, resolved: 1, overdue: 0 };
+      }
+      if (url === '/api/operator/incidents?includeResolved=false') {
+        return [listItemDto({ id: 'inc-esc-1', referenceCode: 'INC-B0600005', status: 3, workflowStage: 7, title: 'Khiếu nại giao nhầm kiện' })];
+      }
+      if (url === '/api/operator/dispatches') return [];
+      if (url.startsWith('/api/Users?')) return { items: [{ id: 'op-1', fullName: 'Hùng', phoneNumber: null, email: null }] };
+      if (url === '/api/incidents/inc-esc-1') {
+        return detailDto({
+          id: 'inc-esc-1',
+          referenceCode: 'INC-B0600005',
+          status: 3,
+          workflowStage: 7,
+          resolvedAt: null,
+          resolutionSummary: null,
+          allowedActions: ['add_note', 'reopen', 'resolve', 'assign_ticket'],
+        });
+      }
+      if (url === '/api/operator/incidents/inc-esc-1/actions') {
+        return detailDto({
+          id: 'inc-esc-1',
+          referenceCode: 'INC-B0600005',
+          status: 3,
+          workflowStage: 7,
+          allowedActions: ['add_note', 'reopen', 'resolve', 'assign_ticket'],
+          actions: [
+            actionDto('a3', '2026-12-01T02:00:00Z', { actionType: 'NoteAdded', notes: 'Admin đã đối soát log tủ.' }),
+          ],
+        });
+      }
+      throw new Error(`Unexpected URL ${url}`);
+    },
+  });
+  t.after(() => adminH.unmount());
+  await adminH.flush();
+
+  adminH.find('Tabs')[0].props.onSelectionChange('incidents');
+  await adminH.flush();
+  adminH.buttonExact('Chi tiết').props.onPress();
+  await adminH.flush();
+
+  assert.equal(adminH.text().includes('Sự cố đã được giải quyết, không thể ghi thêm hành động.'), false);
+  assert.ok(adminH.buttonExact('Tiếp nhận điều tra'));
+  assert.ok(adminH.buttonExact('Đánh dấu đã giải quyết'));
+  assert.ok(adminH.buttonExact('Lưu hành động'));
+
+  const noteField = adminH.find('TextField').find((tf) => tf.props.maxLength === 4000);
+  noteField.props.onChange('Admin đã đối soát log tủ.');
+  await adminH.flush();
+  adminH.buttonExact('Lưu hành động').props.onPress();
+  await adminH.flush();
+  assert.ok(adminCalls.some((c) => c.url === '/api/operator/incidents/inc-esc-1/actions' && c.method === 'POST'));
+
+  // Operator viewing Escalated (both explicit [] and fallback null) gets escalated copy, never resolved copy
+  for (const allowed of [[], null]) {
+    const opH = mountIncidentsPage({
+      role: 'LockerOperator',
+      userId: 'op-1',
+      request: async (url) => {
+        if (url.startsWith('/api/operator/incidents/summary')) {
+          return { total: 1, open: 1, investigating: 0, queuedForSiteVisit: 0, enRoute: 0, onSite: 0, escalated: 1, resolved: 0, overdue: 0 };
+        }
+        if (url.startsWith('/api/operator/incidents?')) {
+          return [listItemDto({ id: 'inc-esc-op', referenceCode: 'INC-ESC-OP', status: 3, workflowStage: 7 })];
+        }
+        if (url === '/api/operator/dispatches') return [];
+        if (url === '/api/incidents/inc-esc-op') {
+          return detailDto({ id: 'inc-esc-op', referenceCode: 'INC-ESC-OP', status: 3, workflowStage: 7, allowedActions: allowed });
+        }
+        throw new Error(`Unexpected URL ${url}`);
+      },
+    });
+    t.after(() => opH.unmount());
+    await opH.flush();
+    opH.buttonExact('Chi tiết').props.onPress();
+    await opH.flush();
+    assert.equal(opH.text().includes('Sự cố đã được giải quyết, không thể ghi thêm hành động.'), false);
+    assert.ok(opH.text().includes('Sự cố đã chuyển cấp lên Quản trị viên, nhân viên vận hành không thể ghi thêm hành động.'));
+  }
+
+  // Resolved incident keeps resolved copy
+  const resH = mountIncidentsPage({
+    role: 'Administrator',
+    userId: 'admin-1',
+    request: async (url) => {
+      if (url.startsWith('/api/operator/incidents/summary')) {
+        return { total: 1, open: 0, investigating: 0, queuedForSiteVisit: 0, enRoute: 0, onSite: 0, escalated: 0, resolved: 1, overdue: 0 };
+      }
+      if (url.startsWith('/api/operator/incidents')) {
+        return [listItemDto({ id: 'inc-res-1', referenceCode: 'INC-4DD2106E', status: 2, workflowStage: 8 })];
+      }
+      if (url === '/api/operator/dispatches') return [];
+      if (url.startsWith('/api/Users?')) return { items: [] };
+      if (url === '/api/incidents/inc-res-1') {
+        return detailDto({ id: 'inc-res-1', referenceCode: 'INC-4DD2106E', status: 2, workflowStage: 8, allowedActions: [] });
+      }
+      throw new Error(`Unexpected URL ${url}`);
+    },
+  });
+  t.after(() => resH.unmount());
+  await resH.flush();
+  resH.find('Tabs')[0].props.onSelectionChange('resolved');
+  await resH.flush();
+  resH.buttonExact('Chi tiết').props.onPress();
+  await resH.flush();
+  assert.ok(resH.text().includes('Sự cố đã được giải quyết, không thể ghi thêm hành động.'));
+});
+
+test('admin Sự cố đang mở tab keeps open-only filter options with includeResolved=false and Đã giải quyết tab loads Resolved tickets', async (t) => {
+  const calls = [];
+  const h = mountIncidentsPage({
+    role: 'Administrator',
+    userId: 'admin-1',
+    request: async (url) => {
+      calls.push(url);
+      if (url.startsWith('/api/operator/incidents/summary')) {
+        return { total: 2, open: 0, investigating: 0, queuedForSiteVisit: 0, enRoute: 0, onSite: 0, escalated: 1, resolved: 1, overdue: 0 };
+      }
+      if (url === '/api/operator/incidents?includeResolved=false') {
+        return [listItemDto({ id: 'inc-esc-1', referenceCode: 'INC-B0600005', status: 3, workflowStage: 7, title: 'Phiếu đang mở (chuyển cấp)' })];
+      }
+      if (url === '/api/operator/incidents?status=Escalated&includeResolved=false') {
+        return [listItemDto({ id: 'inc-esc-1', referenceCode: 'INC-B0600005', status: 3, workflowStage: 7, title: 'Phiếu đang mở (chuyển cấp)' })];
+      }
+      if (url === '/api/operator/incidents?status=Resolved') {
+        return [listItemDto({ id: 'inc-res-1', referenceCode: 'INC-4DD2106E', status: 2, workflowStage: 8, title: 'Phiếu đã giải quyết' })];
+      }
+      if (url === '/api/operator/dispatches') return [];
+      if (url.startsWith('/api/Users?')) return { items: [{ id: 'op-1', fullName: 'Hùng', phoneNumber: null, email: null }] };
+      throw new Error(`Unexpected URL ${url}`);
+    },
+  });
+  t.after(() => h.unmount());
+  await h.flush();
+
+  h.find('Tabs')[0].props.onSelectionChange('incidents');
+  await h.flush();
+  assert.ok(h.text().includes('INC-B0600005'));
+  assert.equal(h.text().includes('INC-4DD2106E'), false);
+
+  const statusSelect = h.find('Select').find((s) => s.props['aria-label'] === 'Lọc theo trạng thái');
+  assert.ok(statusSelect);
+  const statusOptionIds = [];
+  const collectOptionIds = (node) => {
+    if (!node) return;
+    if (Array.isArray(node)) { node.forEach(collectOptionIds); return; }
+    if (typeof node === 'object') {
+      if ((node.type?.displayName ?? node.type?.name) === 'ListBox.Item' && node.props?.id) {
+        statusOptionIds.push(node.props.id);
+      }
+      if (node.props?.children) collectOptionIds(node.props.children);
+    }
+  };
+  collectOptionIds(statusSelect);
+  assert.deepEqual(statusOptionIds, ['all', 'Open', 'Investigating', 'Escalated']);
+
+  h.buttonExact('Chuyển cấp').props.onPress();
+  await h.flush();
+  assert.ok(calls.includes('/api/operator/incidents?status=Escalated&includeResolved=false'));
+
+  h.find('Tabs')[0].props.onSelectionChange('resolved');
+  await h.flush();
+  assert.ok(calls.includes('/api/operator/incidents?status=Resolved'));
+  assert.ok(h.text().includes('INC-4DD2106E'));
+  assert.equal(h.text().includes('INC-B0600005'), false);
+});
+
+test('switching tabs clears stale rows while loading, shows Thử lại on error, drops late responses, and keeps data on same-query refresh', async (t) => {
+  const deferred = () => {
+    let resolve;
+    let reject;
+    const promise = new Promise((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+
+  let openCalls = 0;
+  let openPending = null;
+  let refreshPending = null;
+  let escalatedCalls = 0;
+
+  const h = mountIncidentsPage({
+    role: 'Administrator',
+    userId: 'admin-1',
+    request: async (url) => {
+      if (url.startsWith('/api/operator/incidents/summary')) {
+        return { total: 2, open: 1, investigating: 0, queuedForSiteVisit: 0, enRoute: 0, onSite: 0, escalated: 1, resolved: 1, overdue: 0 };
+      }
+      if (url === '/api/operator/dispatches') return [];
+      if (url.startsWith('/api/Users?')) return { items: [] };
+      if (url === '/api/operator/incidents?status=Resolved') {
+        return [listItemDto({ id: 'inc-res-1', referenceCode: 'INC-4DD2106E', status: 2, workflowStage: 8, title: 'Phiếu đã giải quyết' })];
+      }
+      if (url === '/api/operator/incidents?includeResolved=false') {
+        openCalls += 1;
+        if (openCalls === 1) {
+          return [];
+        }
+        openPending = deferred();
+        return openPending.promise;
+      }
+      if (url === '/api/operator/incidents?status=Escalated&includeResolved=false') {
+        escalatedCalls += 1;
+        if (escalatedCalls === 1) {
+          return [listItemDto({ id: 'inc-esc-1', referenceCode: 'INC-ESC-CURRENT', status: 3, workflowStage: 7, title: 'Chuyển cấp hiện hành' })];
+        }
+        refreshPending = deferred();
+        return refreshPending.promise;
+      }
+      throw new Error(`Unexpected URL ${url}`);
+    },
+  });
+  t.after(() => h.unmount());
+  await h.flush();
+
+  assert.ok(h.text().includes('Cần điều phối'));
+  assert.ok(h.text().includes('Sự cố đang mở'));
+  assert.ok(h.text().includes('Đã giải quyết'));
+
+  // Load Resolved tab first so INC-4DD2106E is displayed.
+  h.find('Tabs')[0].props.onSelectionChange('resolved');
+  await h.flush();
+  assert.ok(h.text().includes('INC-4DD2106E'));
+
+  // Switch to Sự cố đang mở while request stays pending: stale Resolved row must clear immediately.
+  h.find('Tabs')[0].props.onSelectionChange('incidents');
+  await h.flush();
+  assert.equal(h.text().includes('INC-4DD2106E'), false);
+  assert.ok(h.find('Skeleton').length >= 4);
+
+  // Reject the open-tab query: stale Resolved row must stay hidden and "Thử lại" must appear.
+  openPending.reject(new Error('Tải danh sách sự cố thất bại'));
+  await h.flush();
+  assert.equal(h.text().includes('INC-4DD2106E'), false);
+  assert.ok(h.text().includes('Không thể tải dữ liệu sự cố. Vui lòng thử lại.'));
+  assert.ok(h.find('Alert').length >= 1);
+  const retryButton = h.buttonExact('Thử lại');
+  assert.ok(retryButton);
+
+  // Retry succeeds and loads open ticket.
+  retryButton.props.onPress();
+  await h.flush();
+  openPending.resolve([listItemDto({ id: 'inc-open-1', referenceCode: 'INC-OPEN-001', status: 0, workflowStage: 0, title: 'Sự cố mở mới' })]);
+  await h.flush();
+  assert.ok(h.text().includes('INC-OPEN-001'));
+
+  // Rapidly switch resolved -> incidents (slow) -> Escalated filter (fast), then resolve the stale open promise late.
+  h.find('Tabs')[0].props.onSelectionChange('resolved');
+  await h.flush();
+  h.find('Tabs')[0].props.onSelectionChange('incidents');
+  await h.flush();
+  const lateOpenRequest = openPending;
+  h.buttonExact('Chuyển cấp').props.onPress();
+  await h.flush();
+  assert.ok(h.text().includes('INC-ESC-CURRENT'));
+
+  lateOpenRequest.resolve([listItemDto({ id: 'inc-late', referenceCode: 'INC-LATE-STALE', status: 0, workflowStage: 0, title: 'Phản hồi đến muộn' })]);
+  await h.flush();
+  assert.equal(h.text().includes('INC-LATE-STALE'), false);
+  assert.ok(h.text().includes('INC-ESC-CURRENT'));
+
+  // Same-query refresh preserves current data while pending and updates on resolve.
+  h.buttonExact('Làm mới').props.onPress();
+  await h.flush();
+  assert.ok(h.text().includes('INC-ESC-CURRENT'));
+  refreshPending.resolve([listItemDto({ id: 'inc-esc-2', referenceCode: 'INC-ESC-UPDATED', status: 3, workflowStage: 7, title: 'Chuyển cấp sau làm mới' })]);
+  await h.flush();
+  assert.ok(h.text().includes('INC-ESC-UPDATED'));
+
+  // Client-side keyword search still filters active rows cleanly.
+  const searchField = h.find('SearchField')[0];
+  assert.ok(searchField);
+  searchField.props.onChange('NOT-FOUND-XYZ');
+  await h.flush();
+  assert.equal(h.text().includes('INC-ESC-UPDATED'), false);
+  searchField.props.onChange('INC-ESC-UPDATED');
+  await h.flush();
+  assert.ok(h.text().includes('INC-ESC-UPDATED'));
+});
+
+function createSignalrMock() {
+  const connections = [];
+
+  class HubConnectionBuilder {
+    withUrl(url, options) {
+      this.url = url;
+      this.options = options;
+      return this;
+    }
+
+    withAutomaticReconnect() {
+      return this;
+    }
+
+    build() {
+      const handlers = new Map();
+      const reconnectCallbacks = [];
+      const closeCallbacks = [];
+      const invokes = [];
+      const conn = {
+        url: this.url,
+        startCalls: 0,
+        stopCalls: 0,
+        invokes,
+        async start() {
+          conn.startCalls += 1;
+        },
+        async stop() {
+          conn.stopCalls += 1;
+        },
+        async invoke(method, ...args) {
+          invokes.push([method, ...args]);
+        },
+        on(eventName, cb) {
+          handlers.set(eventName, cb);
+        },
+        off(eventName) {
+          handlers.delete(eventName);
+        },
+        onreconnected(cb) {
+          reconnectCallbacks.push(cb);
+        },
+        onclose(cb) {
+          closeCallbacks.push(cb);
+        },
+        emit(eventName, payload) {
+          handlers.get(eventName)?.(payload);
+        },
+        triggerReconnected() {
+          for (const cb of reconnectCallbacks) cb();
+        },
+        triggerClose() {
+          for (const cb of closeCallbacks) cb();
+        },
+      };
+      connections.push(conn);
+      return conn;
+    }
+  }
+
+  return { HubConnectionBuilder, connections };
+}
+
+test('admin realtime stays connected when only Resolved history exists, updates list & badges on event without duplicate connections, and reconnects cleanly', async (t) => {
+  const signalr = createSignalrMock();
+  let currentSummary = {
+    total: 1,
+    open: 0,
+    investigating: 0,
+    queuedForSiteVisit: 0,
+    enRoute: 0,
+    onSite: 0,
+    escalated: 0,
+    resolved: 1,
+    overdue: 0,
+  };
+  let currentDispatches = [];
+  let currentOpenIncidents = [];
+
+  const h = mountIncidentsPage({
+    role: 'Administrator',
+    userId: 'admin-1',
+    signalr,
+    request: async (url) => {
+      if (url.startsWith('/api/operator/incidents/summary')) return currentSummary;
+      if (url === '/api/operator/dispatches') return currentDispatches;
+      if (url.startsWith('/api/Users?')) return { items: [] };
+      if (url === '/api/operator/incidents?includeResolved=false') return currentOpenIncidents;
+      throw new Error(`Unexpected URL ${url}`);
+    },
+  });
+  t.after(() => h.unmount());
+  await h.flush();
+
+  // Admin opens on default "Cần điều phối" with empty open/dispatch lockerIds:
+  // Hub connection opens immediately without invoking SubscribeLocker("").
+  assert.equal(signalr.connections.length, 1);
+  const conn = signalr.connections[0];
+  assert.equal(conn.startCalls, 1);
+  assert.deepEqual(conn.invokes, []);
+
+  // Backend raises an operationUpdated event (new incident/dispatch for locker-9).
+  currentSummary = {
+    total: 2,
+    open: 1,
+    investigating: 0,
+    queuedForSiteVisit: 1,
+    enRoute: 0,
+    onSite: 0,
+    escalated: 0,
+    resolved: 1,
+    overdue: 0,
+  };
+  currentOpenIncidents = [
+    listItemDto({ id: 'inc-new-9', lockerId: 'locker-9', lockerCode: 'LK-09', referenceCode: 'INC-NEW-009', status: 0, workflowStage: 2, title: 'Cửa tủ kẹt mới' }),
+  ];
+  currentDispatches = [
+    {
+      id: 'disp-9',
+      lockerId: 'locker-9',
+      lockerCode: 'LK-09',
+      lockerAddress: 'Tầng 2',
+      lockerConnectionStatus: 1,
+      lockerOperationalStatus: 0,
+      status: 0,
+      operatorUserId: null,
+      operatorName: null,
+      estimatedMinutes: null,
+      estimatedArrivalAt: null,
+      departedAt: null,
+      arrivedAt: null,
+      completedAt: null,
+      notes: null,
+      highestPriority: 'High',
+      earliestDueAt: '2026-12-01T12:00:00Z',
+      isOverdue: false,
+      openIncidentCount: 1,
+      affectedResidentCount: 1,
+      createdAt: '2026-12-01T10:00:00Z',
+      updatedAt: '2026-12-01T10:00:00Z',
+      incidents: [
+        {
+          id: 'inc-new-9',
+          referenceCode: 'INC-NEW-009',
+          title: 'Cửa tủ kẹt mới',
+          type: 0,
+          priority: 'High',
+          status: 0,
+          workflowStage: 2,
+          compartmentCode: 'A09',
+        },
+      ],
+    },
+  ];
+
+  conn.emit('operationUpdated', {
+    type: 'IncidentEscalated',
+    entityId: 'inc-new-9',
+    lockerId: 'locker-9',
+    status: 'QueuedForSiteVisit',
+    message: null,
+    occurredAt: '2026-12-01T10:00:01Z',
+  });
+  await new Promise((r) => setTimeout(r, 130));
+  await h.flush();
+
+  // Same single HubConnection stays open (no duplicate connection) and subscribes locker-9.
+  assert.equal(signalr.connections.length, 1);
+  assert.equal(conn.stopCalls, 0);
+  assert.deepEqual(conn.invokes, [['SubscribeLocker', 'locker-9']]);
+  assert.ok(h.text().includes('INC-NEW-009'));
+  const tabTexts = h.find('Tabs.Tab').map((node) => {
+    const collect = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v) : Array.isArray(v) ? v.map(collect).join('') : v ? collect(v.props?.children) : '');
+    return collect(node);
+  });
+  assert.ok(tabTexts.some((txt) => txt.includes('Sự cố đang mở') && txt.includes('1')));
+
+  // Reconnect refreshes and re-subscribes cleanly on the same connection.
+  currentDispatches[0].incidents[0].referenceCode = 'INC-RECONN-010';
+  conn.triggerReconnected();
+  await new Promise((r) => setTimeout(r, 130));
+  await h.flush();
+  assert.equal(signalr.connections.length, 1);
+  assert.deepEqual(conn.invokes, [
+    ['SubscribeLocker', 'locker-9'],
+    ['SubscribeLocker', 'locker-9'],
+  ]);
+  assert.ok(h.text().includes('INC-RECONN-010'));
+});
+
+test('operator realtime keeps default opt-in behavior and does not connect when lockerIds is empty', async (t) => {
+  const signalr = createSignalrMock();
+  const h = mountIncidentsPage({
+    role: 'LockerOperator',
+    userId: 'op-1',
+    signalr,
+    request: async (url) => {
+      if (url.startsWith('/api/operator/incidents/summary')) {
+        return { total: 0, open: 0, investigating: 0, queuedForSiteVisit: 0, enRoute: 0, onSite: 0, escalated: 0, resolved: 0, overdue: 0 };
+      }
+      if (url === '/api/operator/dispatches') return [];
+      if (url.startsWith('/api/operator/incidents?status=Open')) return [];
+      throw new Error(`Unexpected URL ${url}`);
+    },
+  });
+  t.after(() => h.unmount());
+  await h.flush();
+
+  assert.equal(signalr.connections.length, 0);
 });

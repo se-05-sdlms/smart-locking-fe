@@ -126,7 +126,7 @@ export const INCIDENT_ACTION_TYPE_LABELS: Record<string, string> = {
   AutoResolved: 'Hệ thống tự đóng',
 };
 
-export const INCIDENT_STATUS_FILTER_OPTIONS: ReadonlyArray<{
+export const INCIDENT_OPEN_STATUS_FILTER_OPTIONS: ReadonlyArray<{
   value: IncidentStatusFilter;
   label: string;
 }> = [
@@ -137,6 +137,13 @@ export const INCIDENT_STATUS_FILTER_OPTIONS: ReadonlyArray<{
     label: INCIDENT_STATUS_DISPLAY.Investigating.label,
   },
   { value: 'Escalated', label: INCIDENT_STATUS_DISPLAY.Escalated.label },
+];
+
+export const INCIDENT_STATUS_FILTER_OPTIONS: ReadonlyArray<{
+  value: IncidentStatusFilter;
+  label: string;
+}> = [
+  ...INCIDENT_OPEN_STATUS_FILTER_OPTIONS,
   { value: 'Resolved', label: INCIDENT_STATUS_DISPLAY.Resolved.label },
 ];
 

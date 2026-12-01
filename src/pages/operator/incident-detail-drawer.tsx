@@ -337,8 +337,17 @@ export function IncidentDetailDrawer({
     setTransition(null);
   };
 
+  const isReopeningEscalated =
+    incident?.status === 'Escalated' && transition === 'Investigating';
   const transitionCopy = transition
-    ? INCIDENT_TRANSITION_TEXT[transition]
+    ? isReopeningEscalated
+      ? {
+          ...INCIDENT_TRANSITION_TEXT[transition],
+          button: 'Tiếp nhận điều tra',
+          title: 'Tiếp nhận điều tra sự cố',
+          confirm: 'Tiếp nhận điều tra',
+        }
+      : INCIDENT_TRANSITION_TEXT[transition]
     : null;
   const transitionValidation = transition
     ? validateIncidentText(
@@ -493,7 +502,7 @@ export function IncidentDetailDrawer({
   const canAddAction = incident
     ? incident.allowedActions !== null
       ? incident.allowedActions.includes('add_note')
-      : canAddIncidentAction(incident.status)
+      : canAddIncidentAction(incident.status, user?.role)
     : false;
   const hasOpenMaintenance = Boolean(
     incident?.linkedMaintenanceRequestId &&
@@ -1088,7 +1097,10 @@ export function IncidentDetailDrawer({
                             }
                             onPress={() => openTransition(next)}
                           >
-                            {INCIDENT_TRANSITION_TEXT[next].button}
+                            {incident.status === 'Escalated' &&
+                            next === 'Investigating'
+                              ? 'Tiếp nhận điều tra'
+                              : INCIDENT_TRANSITION_TEXT[next].button}
                           </Button>
                         ))}
                       </div>
@@ -1133,7 +1145,11 @@ export function IncidentDetailDrawer({
                       </div>
                     ) : (
                       <p className="text-sm text-muted">
-                        Sự cố đã được giải quyết, không thể ghi thêm hành động.
+                        {incident.status === 'Resolved'
+                          ? 'Sự cố đã được giải quyết, không thể ghi thêm hành động.'
+                          : incident.status === 'Escalated'
+                            ? 'Sự cố đã chuyển cấp lên Quản trị viên, nhân viên vận hành không thể ghi thêm hành động.'
+                            : 'Hiện không thể ghi thêm hành động ở trạng thái này.'}
                       </p>
                     )}
 

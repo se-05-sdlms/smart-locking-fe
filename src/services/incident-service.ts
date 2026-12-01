@@ -358,8 +358,12 @@ export function getAllowedTransitions(
   }
 }
 
-export function canAddIncidentAction(status: IncidentStatus) {
-  return status !== 'Resolved' && status !== 'Unknown';
+export function canAddIncidentAction(status: IncidentStatus, role?: string) {
+  if (status === 'Resolved' || status === 'Unknown') return false;
+  if (status === 'Escalated' && role !== undefined) {
+    return role === 'Administrator' || role === 'admin';
+  }
+  return true;
 }
 
 export function validateIncidentText(value: string, required: boolean) {
@@ -396,6 +400,7 @@ export type IncidentListFilters = {
   type?: string;
   assignedOperatorUserId?: string;
   requiresSiteVisit?: boolean;
+  includeResolved?: boolean;
 };
 
 export async function listOperatorIncidents(
@@ -411,6 +416,8 @@ export async function listOperatorIncidents(
     params.set('assignedOperatorUserId', extra.assignedOperatorUserId);
   if (extra?.requiresSiteVisit !== undefined)
     params.set('requiresSiteVisit', String(extra.requiresSiteVisit));
+  if (extra?.includeResolved !== undefined)
+    params.set('includeResolved', String(extra.includeResolved));
 
   const qs = params.toString();
   const query = qs ? `?${qs}` : '';

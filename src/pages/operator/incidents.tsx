@@ -11,7 +11,6 @@ import {
   AlertDialog,
   Button,
   Card,
-  Checkbox,
   Chip,
   Label,
   ListBox,
@@ -48,8 +47,8 @@ import {
 
 import { useAuth } from '@/auth/auth-context';
 import {
+  INCIDENT_OPEN_STATUS_FILTER_OPTIONS,
   INCIDENT_SOURCE_LABELS,
-  INCIDENT_STATUS_FILTER_OPTIONS,
   INCIDENT_TYPE_LABELS,
 } from '@/constants/incident';
 import { useAsyncResource } from '@/hooks/use-async-resource';
@@ -85,7 +84,12 @@ function matchesKeyword(incident: IncidentListItem, keyword: string) {
     .some((value) => value.toLocaleLowerCase('vi').includes(needle));
 }
 
-type IncidentPageTab = 'open' | 'investigating' | 'dispatch' | 'incidents';
+type IncidentPageTab =
+  | 'open'
+  | 'investigating'
+  | 'dispatch'
+  | 'incidents'
+  | 'resolved';
 
 type DispatchModalState =
   | { kind: 'assign'; dispatch: LockerDispatchQueueItem }
@@ -160,10 +164,20 @@ export default function OperatorIncidentsPage() {
   }, [isAdmin]);
 
   const effectiveStatusFilter: IncidentStatusFilter = isAdmin
-    ? statusFilter
+    ? activeTab === 'resolved'
+      ? 'Resolved'
+      : statusFilter === 'Resolved'
+        ? 'all'
+        : statusFilter
     : activeTab === 'investigating'
       ? 'Investigating'
       : 'Open';
+
+  const includeResolved = isAdmin
+    ? activeTab === 'resolved'
+      ? undefined
+      : false
+    : undefined;
 
   const loadIncidents = useCallback(
     (signal: AbortSignal) =>
@@ -173,8 +187,16 @@ export default function OperatorIncidentsPage() {
           isAdmin && operatorFilter !== 'all' ? operatorFilter : undefined,
         requiresSiteVisit:
           siteFilter === 'all' ? undefined : siteFilter === 'site',
+        includeResolved,
       }),
-    [effectiveStatusFilter, typeFilter, operatorFilter, siteFilter, isAdmin],
+    [
+      effectiveStatusFilter,
+      typeFilter,
+      operatorFilter,
+      siteFilter,
+      includeResolved,
+      isAdmin,
+    ],
   );
 
   const loadDispatches = useCallback(
@@ -200,6 +222,7 @@ export default function OperatorIncidentsPage() {
     typeFilter,
     operatorFilter,
     siteFilter,
+    includeResolved,
     isAdmin,
   ]);
 
@@ -294,6 +317,14 @@ export default function OperatorIncidentsPage() {
         : 0)
     );
   }, [activeTab, summaryState.data, incidents]);
+  const resolvedTabCount = useMemo(() => {
+    return (
+      summaryState.data?.resolved ??
+      (activeTab === 'resolved'
+        ? incidents.filter((item) => item.status === 'Resolved').length
+        : 0)
+    );
+  }, [activeTab, summaryState.data, incidents]);
 
   const realtimeLockerIds = useMemo(
     () => [
@@ -305,7 +336,9 @@ export default function OperatorIncidentsPage() {
     [incidents, dispatches],
   );
 
-  useOperationsRealtime(realtimeLockerIds, refreshAll);
+  useOperationsRealtime(realtimeLockerIds, refreshAll, undefined, {
+    connectWhenEmpty: isAdmin,
+  });
 
   const openIncidentById = (incidentId: string) => {
     setSelectedId(incidentId);
@@ -856,6 +889,10 @@ export default function OperatorIncidentsPage() {
                     Sự cố đang mở ({openTabCount})
                     <Tabs.Indicator />
                   </Tabs.Tab>
+                  <Tabs.Tab id="resolved">
+                    Đã giải quyết ({resolvedTabCount})
+                    <Tabs.Indicator />
+                  </Tabs.Tab>
                 </>
               ) : (
                 <>
@@ -949,7 +986,7 @@ export default function OperatorIncidentsPage() {
               </SearchField.Group>
             </SearchField>
 
-            {isAdmin ? (
+            {isAdmin && activeTab === 'incidents' ? (
               <Select
                 aria-label="Lọc theo trạng thái"
                 className="w-full sm:w-48"
@@ -968,7 +1005,7 @@ export default function OperatorIncidentsPage() {
                 </Select.Trigger>
                 <Select.Popover>
                   <ListBox>
-                    {INCIDENT_STATUS_FILTER_OPTIONS.map((option) => (
+                    {INCIDENT_OPEN_STATUS_FILTER_OPTIONS.map((option) => (
                       <ListBox.Item
                         key={option.value}
                         id={option.value}
