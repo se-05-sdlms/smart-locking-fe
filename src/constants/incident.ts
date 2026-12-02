@@ -139,14 +139,6 @@ export const INCIDENT_OPEN_STATUS_FILTER_OPTIONS: ReadonlyArray<{
   { value: 'Escalated', label: INCIDENT_STATUS_DISPLAY.Escalated.label },
 ];
 
-export const INCIDENT_STATUS_FILTER_OPTIONS: ReadonlyArray<{
-  value: IncidentStatusFilter;
-  label: string;
-}> = [
-  ...INCIDENT_OPEN_STATUS_FILTER_OPTIONS,
-  { value: 'Resolved', label: INCIDENT_STATUS_DISPLAY.Resolved.label },
-];
-
 export const INCIDENT_TRANSITION_TEXT: Record<
   IncidentTransition,
   {

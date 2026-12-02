@@ -99,18 +99,24 @@ export function formatShortTime(value: string | null | undefined) {
   return Number.isNaN(date.getTime()) ? '—' : timeFormatter.format(date);
 }
 
-export function IncidentStatusChip({
-  status,
+function DisplayChip({
+  display,
 }: {
-  status: IncidentDetail['status'];
+  display: { color: React.ComponentProps<typeof Chip>['color']; label: string };
 }) {
-  const display = INCIDENT_STATUS_DISPLAY[status];
-
   return (
     <Chip color={display.color} size="sm" variant="soft">
       {display.label}
     </Chip>
   );
+}
+
+export function IncidentStatusChip({
+  status,
+}: {
+  status: IncidentDetail['status'];
+}) {
+  return <DisplayChip display={INCIDENT_STATUS_DISPLAY[status]} />;
 }
 
 export function WorkflowStageChip({
@@ -118,25 +124,21 @@ export function WorkflowStageChip({
 }: {
   stage: IncidentWorkflowStage;
 }) {
-  const display =
-    INCIDENT_WORKFLOW_STAGE_DISPLAY[stage] ??
-    INCIDENT_WORKFLOW_STAGE_DISPLAY.Unknown;
-
   return (
-    <Chip color={display.color} size="sm" variant="soft">
-      {display.label}
-    </Chip>
+    <DisplayChip
+      display={
+        INCIDENT_WORKFLOW_STAGE_DISPLAY[stage] ??
+        INCIDENT_WORKFLOW_STAGE_DISPLAY.Unknown
+      }
+    />
   );
 }
 
 export function PriorityChip({ priority }: { priority: IncidentPriority }) {
-  const display =
-    INCIDENT_PRIORITY_DISPLAY[priority] ?? INCIDENT_PRIORITY_DISPLAY.Medium;
-
   return (
-    <Chip color={display.color} size="sm" variant="soft">
-      {display.label}
-    </Chip>
+    <DisplayChip
+      display={INCIDENT_PRIORITY_DISPLAY[priority] ?? INCIDENT_PRIORITY_DISPLAY.Medium}
+    />
   );
 }
 
@@ -145,18 +147,23 @@ export function DispatchStatusChip({
 }: {
   status: LockerDispatchStatus;
 }) {
-  const display =
-    LOCKER_DISPATCH_STATUS_DISPLAY[status] ??
-    LOCKER_DISPATCH_STATUS_DISPLAY.Unknown;
-
   return (
-    <Chip color={display.color} size="sm" variant="soft">
-      {display.label}
-    </Chip>
+    <DisplayChip
+      display={
+        LOCKER_DISPATCH_STATUS_DISPLAY[status] ??
+        LOCKER_DISPATCH_STATUS_DISPLAY.Unknown
+      }
+    />
   );
 }
 
-function ErrorAlert({ message }: { message: string }) {
+export function ErrorAlert({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void;
+}) {
   return (
     <Alert role="alert" status="danger">
       <Alert.Indicator>
@@ -165,7 +172,60 @@ function ErrorAlert({ message }: { message: string }) {
       <Alert.Content>
         <Alert.Description>{message}</Alert.Description>
       </Alert.Content>
+      {onRetry ? (
+        <Button size="sm" variant="secondary" onPress={onRetry}>
+          <ArrowRotateRight aria-hidden="true" className="size-4" />
+          Thử lại
+        </Button>
+      ) : null}
     </Alert>
+  );
+}
+
+export function OptionSelect({
+  ariaLabel,
+  className,
+  options,
+  prefix,
+  value,
+  onChange,
+}: {
+  ariaLabel: string;
+  className?: string;
+  options: ReadonlyArray<{ id: string; label: string }>;
+  prefix?: React.ReactNode;
+  value: string | undefined;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Select
+      aria-label={ariaLabel}
+      className={className}
+      value={value}
+      variant="secondary"
+      onChange={(next) => onChange(String(next))}
+    >
+      <Select.Trigger>
+        {prefix}
+        <Select.Value />
+        <Select.Indicator>
+          <ChevronDown aria-hidden="true" className="size-4" />
+        </Select.Indicator>
+      </Select.Trigger>
+      <Select.Popover>
+        <ListBox>
+          {options.map((option) => (
+            <ListBox.Item
+              key={option.id}
+              id={option.id}
+              textValue={option.label}
+            >
+              {option.label}
+            </ListBox.Item>
+          ))}
+        </ListBox>
+      </Select.Popover>
+    </Select>
   );
 }
 
@@ -409,17 +469,29 @@ export function IncidentDetailDrawer({
     }
   };
 
-  const handleRequestSiteVisit = async () => {
-    if (!incident || pending.current) return;
+  const runAction = async (fn: () => Promise<void>) => {
+    if (pending.current) return;
+    pending.current = true;
+    setActionBusy(true);
+    setActionError('');
+    try {
+      await fn();
+    } catch (error) {
+      setActionError(getIncidentMutationErrorMessage(error));
+    } finally {
+      pending.current = false;
+      setActionBusy(false);
+    }
+  };
+
+  const handleRequestSiteVisit = () => {
+    if (!incident) return;
     const reason = siteVisitReason.trim();
     if (!reason) {
       setActionError('Vui lòng nhập lý do cần nhân viên tới tủ.');
       return;
     }
-    pending.current = true;
-    setActionBusy(true);
-    setActionError('');
-    try {
+    return runAction(async () => {
       applyUpdate(await requestIncidentSiteVisit(incident.id, reason));
       setSiteVisitPromptOpen(false);
       setSiteVisitReason('');
@@ -427,51 +499,31 @@ export function IncidentDetailDrawer({
         description: incident.lockerCode,
         indicator: <CircleCheck aria-hidden="true" className="size-5" />,
       });
-    } catch (error) {
-      setActionError(getIncidentMutationErrorMessage(error));
-    } finally {
-      pending.current = false;
-      setActionBusy(false);
-    }
+    });
   };
 
-  const handleArriveDispatch = async () => {
-    if (!incident?.activeDispatch || pending.current) return;
-    pending.current = true;
-    setActionBusy(true);
-    setActionError('');
-    try {
-      await arriveLockerDispatch(incident.activeDispatch.id);
+  const handleArriveDispatch = () => {
+    const activeDispatch = incident?.activeDispatch;
+    if (!incident || !activeDispatch) return;
+    return runAction(async () => {
+      await arriveLockerDispatch(activeDispatch.id);
       toast.success('Đã xác nhận có mặt tại tủ', {
         description: incident.lockerCode,
         indicator: <CircleCheck aria-hidden="true" className="size-5" />,
       });
       reload();
       onChanged({ kind: 'other', incident });
-    } catch (error) {
-      setActionError(getIncidentMutationErrorMessage(error));
-    } finally {
-      pending.current = false;
-      setActionBusy(false);
-    }
+    });
   };
 
-  const handleAssignOperator = async () => {
-    if (!incident || !selectedOperatorId || pending.current) return;
-    pending.current = true;
-    setActionBusy(true);
-    setActionError('');
-    try {
+  const handleAssignOperator = () => {
+    if (!incident || !selectedOperatorId) return;
+    return runAction(async () => {
       applyUpdate(await assignIncidentOperator(incident.id, selectedOperatorId));
       toast.success('Đã cập nhật người phụ trách sự cố', {
         indicator: <CircleCheck aria-hidden="true" className="size-5" />,
       });
-    } catch (error) {
-      setActionError(getIncidentMutationErrorMessage(error));
-    } finally {
-      pending.current = false;
-      setActionBusy(false);
-    }
+    });
   };
 
   const handleOpenEmergencyUnlock = async () => {
@@ -675,44 +727,38 @@ export function IncidentDetailDrawer({
                             )
                           ) : null}
 
-                          {incident.activeDispatch.status === 'Queued' &&
-                          !incident.activeDispatch.operatorUserId ? (
+                          {incident.activeDispatch.status === 'Queued' ? (
                             <p className="text-xs text-muted">
-                              {isAdmin
-                                ? 'Chuyến đang chờ — Operator phụ trách tủ có thể tự bấm Bắt đầu đến tủ hoặc Admin giao chuyến.'
-                                : isBlockedByMaintenance
-                                  ? 'Phiếu này đang chờ hoàn tất phiếu bảo trì — chuyến chờ của tủ vẫn giữ cho các sự cố khác cùng tủ.'
-                                  : incident.status === 'Open'
-                                    ? 'Chuyến đang chờ xuất phát — hãy bấm Tiếp nhận xử lý trước khi bắt đầu đến tủ.'
-                                    : canStartSiteVisitInDrawer
-                                      ? 'Chuyến đang chờ xuất phát — bạn có thể bấm Bắt đầu đến tủ và chọn giờ dự kiến.'
-                                      : 'Chuyến đang chờ xuất phát.'}
-                            </p>
-                          ) : null}
-
-                          {incident.activeDispatch.status === 'Queued' &&
-                          incident.activeDispatch.operatorUserId === user?.id ? (
-                            <p className="text-xs text-muted">
-                              {isBlockedByMaintenance
-                                ? 'Chuyến chờ đang giao cho bạn, nhưng phiếu này đang chờ hoàn tất phiếu bảo trì.'
-                                : incident.status === 'Open'
+                              {incident.activeDispatch.operatorUserId &&
+                              incident.activeDispatch.operatorUserId !== user?.id ? (
+                                <>
+                                  Chuyến chờ đang do{' '}
+                                  <strong>
+                                    {incident.activeDispatch.operatorName ??
+                                      'nhân viên khác'}
+                                  </strong>{' '}
+                                  phụ trách.
+                                </>
+                              ) : isAdmin &&
+                                !incident.activeDispatch.operatorUserId ? (
+                                'Chuyến đang chờ — Operator phụ trách tủ có thể tự bấm Bắt đầu đến tủ hoặc Admin giao chuyến.'
+                              ) : isBlockedByMaintenance ? (
+                                incident.activeDispatch.operatorUserId === user?.id
+                                  ? 'Chuyến chờ đang giao cho bạn, nhưng phiếu này đang chờ hoàn tất phiếu bảo trì.'
+                                  : 'Phiếu này đang chờ hoàn tất phiếu bảo trì — chuyến chờ của tủ vẫn giữ cho các sự cố khác cùng tủ.'
+                              ) : incident.status === 'Open' ? (
+                                incident.activeDispatch.operatorUserId === user?.id
                                   ? 'Chuyến chờ đang giao cho bạn — hãy bấm Tiếp nhận xử lý trước khi bắt đầu đến tủ.'
-                                  : canStartSiteVisitInDrawer
-                                    ? 'Chuyến đã giao cho bạn — bấm Bắt đầu đến tủ và chọn giờ dự kiến khi xuất phát.'
-                                    : 'Chuyến chờ đang giao cho bạn.'}
-                            </p>
-                          ) : null}
-
-                          {incident.activeDispatch.status === 'Queued' &&
-                          incident.activeDispatch.operatorUserId &&
-                          incident.activeDispatch.operatorUserId !== user?.id ? (
-                            <p className="text-xs text-muted">
-                              Chuyến chờ đang do{' '}
-                              <strong>
-                                {incident.activeDispatch.operatorName ??
-                                  'nhân viên khác'}
-                              </strong>{' '}
-                              phụ trách.
+                                  : 'Chuyến đang chờ xuất phát — hãy bấm Tiếp nhận xử lý trước khi bắt đầu đến tủ.'
+                              ) : canStartSiteVisitInDrawer ? (
+                                incident.activeDispatch.operatorUserId === user?.id
+                                  ? 'Chuyến đã giao cho bạn — bấm Bắt đầu đến tủ và chọn giờ dự kiến khi xuất phát.'
+                                  : 'Chuyến đang chờ xuất phát — bạn có thể bấm Bắt đầu đến tủ và chọn giờ dự kiến.'
+                              ) : incident.activeDispatch.operatorUserId === user?.id ? (
+                                'Chuyến chờ đang giao cho bạn.'
+                              ) : (
+                                'Chuyến đang chờ xuất phát.'
+                              )}
                             </p>
                           ) : null}
 
@@ -1044,38 +1090,16 @@ export function IncidentDetailDrawer({
                           Phân công / Chuyển người phụ trách (Admin)
                         </p>
                         <div className="flex flex-col gap-2 sm:flex-row">
-                          <Select
-                            aria-label="Chọn nhân viên vận hành"
+                          <OptionSelect
+                            ariaLabel="Chọn nhân viên vận hành"
                             className="flex-1"
+                            options={operators.map((op) => ({
+                              id: op.id,
+                              label: op.name,
+                            }))}
                             value={selectedOperatorId || undefined}
-                            variant="secondary"
-                            onChange={(val) =>
-                              setSelectedOperatorId(String(val))
-                            }
-                          >
-                            <Select.Trigger>
-                              <Select.Value />
-                              <Select.Indicator>
-                                <ChevronDown
-                                  aria-hidden="true"
-                                  className="size-4"
-                                />
-                              </Select.Indicator>
-                            </Select.Trigger>
-                            <Select.Popover>
-                              <ListBox>
-                                {operators.map((op) => (
-                                  <ListBox.Item
-                                    key={op.id}
-                                    id={op.id}
-                                    textValue={op.name}
-                                  >
-                                    {op.name}
-                                  </ListBox.Item>
-                                ))}
-                              </ListBox>
-                            </Select.Popover>
-                          </Select>
+                            onChange={setSelectedOperatorId}
+                          />
                           <Button
                             isDisabled={
                               actionBusy ||

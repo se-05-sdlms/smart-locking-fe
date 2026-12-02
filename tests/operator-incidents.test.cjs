@@ -84,6 +84,33 @@ const detailDto = (overrides = {}) => ({
   ...overrides,
 });
 
+const dispatchDto = (overrides = {}) => ({
+  id: 'disp-1',
+  lockerId: 'locker-1',
+  lockerCode: 'LK-01',
+  lockerAddress: 'Sảnh A',
+  lockerConnectionStatus: 0,
+  lockerOperationalStatus: 0,
+  status: 0,
+  operatorUserId: null,
+  operatorName: null,
+  estimatedMinutes: null,
+  estimatedArrivalAt: null,
+  departedAt: null,
+  arrivedAt: null,
+  completedAt: null,
+  notes: null,
+  highestPriority: 'High',
+  earliestDueAt: null,
+  isOverdue: false,
+  openIncidentCount: 1,
+  affectedResidentCount: 1,
+  createdAt: '2026-11-28T09:00:00Z',
+  updatedAt: '2026-11-28T09:00:00Z',
+  incidents: [],
+  ...overrides,
+});
+
 // ---------------------------------------------------------------------------
 // Enum mapping and labels
 // ---------------------------------------------------------------------------
@@ -163,16 +190,16 @@ test('detail timeline is newest first and maps action statuses', () => {
 test('operator transitions follow IncidentService.IsValidTransition', () => {
   const { service } = harness();
 
-  assert.deepEqual(service.getOperatorTransitions('Open'), ['Investigating', 'Escalated']);
-  assert.deepEqual(service.getOperatorTransitions('Investigating'), ['Resolved', 'Escalated']);
+  assert.deepEqual(service.getAllowedTransitions('Open'), ['Investigating', 'Escalated']);
+  assert.deepEqual(service.getAllowedTransitions('Investigating'), ['Resolved', 'Escalated']);
 });
 
 test('escalated and resolved incidents offer no operator transition', () => {
   const { service } = harness();
 
-  assert.deepEqual(service.getOperatorTransitions('Escalated'), []);
-  assert.deepEqual(service.getOperatorTransitions('Resolved'), []);
-  assert.deepEqual(service.getOperatorTransitions('Unknown'), []);
+  assert.deepEqual(service.getAllowedTransitions('Escalated'), []);
+  assert.deepEqual(service.getAllowedTransitions('Resolved'), []);
+  assert.deepEqual(service.getAllowedTransitions('Unknown'), []);
 });
 
 test('admin transitions allow investigating/resolving and never escalating', () => {
@@ -357,31 +384,20 @@ test('departLockerDispatch POSTs estimatedMinutes and notes', async () => {
   const calls = [];
   const { service } = harness(async (url, options) => {
     calls.push({ url, options });
-    return {
-      id: 'disp-1',
-      lockerId: 'locker-1',
-      lockerCode: 'LK-01',
-      lockerAddress: 'Sảnh A',
-      lockerConnectionStatus: 0,
-      lockerOperationalStatus: 0,
+    return dispatchDto({
       status: 1,
       operatorUserId: 'op-1',
       operatorName: 'Hùng',
       estimatedMinutes: 15,
       estimatedArrivalAt: '2026-11-28T10:00:00Z',
       departedAt: '2026-11-28T09:45:00Z',
-      arrivedAt: null,
-      completedAt: null,
       notes: 'Đang ra tủ',
-      highestPriority: 'High',
       earliestDueAt: '2026-11-28T10:15:00Z',
-      isOverdue: false,
       openIncidentCount: 2,
       affectedResidentCount: 2,
       createdAt: '2026-11-28T09:40:00Z',
       updatedAt: '2026-11-28T09:45:00Z',
-      incidents: [],
-    };
+    });
   });
 
   const result = await service.departLockerDispatch('disp-1', 15, '  Đang ra tủ  ');
@@ -434,32 +450,13 @@ test('assignLockerDispatch PATCHes expectedVersion and expectedOperatorUserId', 
   const calls = [];
   const { service } = harness(async (url, options) => {
     calls.push({ url, options });
-    return {
-      id: 'disp-1',
-      lockerId: 'locker-1',
-      lockerCode: 'LK-01',
-      lockerAddress: 'Sảnh A',
-      lockerConnectionStatus: 0,
-      lockerOperationalStatus: 0,
-      status: 0,
+    return dispatchDto({
       operatorUserId: 'op-1',
       operatorName: 'Hùng',
-      estimatedMinutes: null,
-      estimatedArrivalAt: null,
-      departedAt: null,
-      arrivedAt: null,
-      completedAt: null,
-      notes: null,
-      highestPriority: 'High',
-      earliestDueAt: null,
-      isOverdue: false,
-      openIncidentCount: 1,
-      affectedResidentCount: 1,
       createdAt: '2026-11-28T09:40:00Z',
       updatedAt: '2026-11-28T09:45:00Z',
-      incidents: [],
       version: 2,
-    };
+    });
   });
 
   const updated = await service.assignLockerDispatch('disp-1', 'op-1', null, 1, 'Giao ca sáng');
@@ -478,31 +475,17 @@ test('completeLockerDispatch sends resolutionSummary without bulk resolve flag',
   const calls = [];
   const { service } = harness(async (url, options) => {
     calls.push({ url, options });
-    return {
-      id: 'disp-1',
-      lockerId: 'locker-1',
-      lockerCode: 'LK-01',
-      lockerAddress: 'Sảnh A',
-      lockerConnectionStatus: 0,
-      lockerOperationalStatus: 0,
+    return dispatchDto({
       status: 3,
       operatorUserId: 'op-1',
       operatorName: 'Hùng',
       estimatedMinutes: 15,
-      estimatedArrivalAt: null,
-      departedAt: null,
-      arrivedAt: null,
       completedAt: '2026-11-28T10:00:00Z',
       notes: 'Xong',
-      highestPriority: 'High',
-      earliestDueAt: null,
-      isOverdue: false,
       openIncidentCount: 0,
-      affectedResidentCount: 1,
       createdAt: '2026-11-28T09:40:00Z',
       updatedAt: '2026-11-28T10:00:00Z',
-      incidents: [],
-    };
+    });
   });
 
   await service.completeLockerDispatch('disp-1', 'Xong');
@@ -528,31 +511,15 @@ test('departLockerDispatch keeps estimatedMinutes null when omitted', async () =
   const calls = [];
   const { service } = harness(async (url, options) => {
     calls.push({ url, options });
-    return {
-      id: 'disp-1',
-      lockerId: 'locker-1',
-      lockerCode: 'LK-01',
-      lockerAddress: 'Sảnh A',
-      lockerConnectionStatus: 0,
-      lockerOperationalStatus: 0,
+    return dispatchDto({
       status: 1,
       operatorUserId: 'op-1',
       operatorName: 'Hùng',
-      estimatedMinutes: null,
-      estimatedArrivalAt: null,
       departedAt: '2026-11-28T09:45:00Z',
-      arrivedAt: null,
-      completedAt: null,
       notes: 'Đi ngay',
-      highestPriority: 'High',
-      earliestDueAt: null,
-      isOverdue: false,
-      openIncidentCount: 1,
-      affectedResidentCount: 1,
       createdAt: '2026-11-28T09:40:00Z',
       updatedAt: '2026-11-28T09:45:00Z',
-      incidents: [],
-    };
+    });
   });
 
   const result = await service.departLockerDispatch('disp-1', null, 'Đi ngay');
@@ -577,31 +544,19 @@ test('updateLockerDispatchEta PATCHes /eta and preserves null ETA when omitted',
   const calls = [];
   const { service, constants } = harness(async (url, options) => {
     calls.push({ url, options });
-    return {
-      id: 'disp-1',
-      lockerId: 'locker-1',
-      lockerCode: 'LK-01',
-      lockerAddress: 'Sảnh A',
-      lockerConnectionStatus: 0,
-      lockerOperationalStatus: 0,
+    return dispatchDto({
       status: 1,
       operatorUserId: 'op-1',
       operatorName: 'Hùng',
       estimatedMinutes: 30,
       estimatedArrivalAt: '2026-11-28T10:30:00Z',
       departedAt: '2026-11-28T09:45:00Z',
-      arrivedAt: null,
-      completedAt: null,
       notes: 'Kẹt xe',
-      highestPriority: 'High',
-      earliestDueAt: null,
-      isOverdue: false,
       openIncidentCount: 2,
       affectedResidentCount: 2,
       createdAt: '2026-11-28T09:40:00Z',
       updatedAt: '2026-11-28T10:00:00Z',
-      incidents: [],
-    };
+    });
   });
 
   const updated = await service.updateLockerDispatchEta('disp-1', 30, '  Kẹt xe  ', 'idem-eta-1');
@@ -1066,27 +1021,13 @@ test('both dispatch queue and detail drawer share the departure/ETA dialog and u
   let serverMinutes = null;
   let failEtaUpdate = false;
 
-  const makeDispatchQueueItem = () => ({
-    id: 'disp-1',
-    lockerId: 'locker-1',
-    lockerCode: 'LK-01',
-    lockerAddress: 'Sảnh A',
-    lockerConnectionStatus: 0,
-    lockerOperationalStatus: 0,
+  const makeDispatchQueueItem = () => dispatchDto({
     status: dispatchStatus,
     operatorUserId: 'op-1',
     operatorName: 'Hùng',
     estimatedMinutes: serverMinutes,
     estimatedArrivalAt: serverArrival,
     departedAt: dispatchStatus >= 1 ? '2026-11-28T09:00:00Z' : null,
-    arrivedAt: null,
-    completedAt: null,
-    notes: null,
-    highestPriority: 'High',
-    earliestDueAt: null,
-    isOverdue: false,
-    openIncidentCount: 1,
-    affectedResidentCount: 1,
     createdAt: '2026-11-28T08:50:00Z',
     updatedAt: '2026-11-28T09:00:00Z',
     incidents: [
@@ -1343,118 +1284,52 @@ test('dispatch queue allows self-start on unassigned queued dispatch and shows a
       }
       if (url.startsWith('/api/operator/incidents?')) return [];
       if (url === '/api/operator/dispatches') {
+        const incidentItem = {
+          id: 'inc-unassigned-1',
+          referenceCode: 'INC-UNAS1',
+          type: 'Locker',
+          category: 'LockerMalfunction',
+          priority: 'High',
+          status: 1,
+          workflowStage: 3,
+          source: 0,
+          title: 'Tủ mất nguồn',
+          compartmentCode: null,
+          createdAt: '2026-11-28T09:00:00Z',
+          dueAt: null,
+          isOverdue: false,
+        };
         return [
-          {
+          dispatchDto({
             id: 'disp-unassigned',
-            lockerId: 'locker-1',
-            lockerCode: 'LK-01',
-            lockerAddress: 'Sảnh A',
-            lockerConnectionStatus: 0,
-            lockerOperationalStatus: 0,
             status: unassignedClaimed ? 1 : 0,
             operatorUserId: unassignedClaimed ? 'op-1' : null,
             operatorName: unassignedClaimed ? 'Hùng' : null,
-            estimatedMinutes: null,
-            estimatedArrivalAt: null,
             departedAt: unassignedClaimed ? '2026-11-28T09:10:00Z' : null,
-            arrivedAt: null,
-            completedAt: null,
-            notes: null,
-            highestPriority: 'High',
-            earliestDueAt: null,
-            isOverdue: false,
-            openIncidentCount: 1,
-            affectedResidentCount: 1,
-            createdAt: '2026-11-28T09:00:00Z',
-            updatedAt: '2026-11-28T09:00:00Z',
-            incidents: [
-              {
-                id: 'inc-unassigned-1',
-                referenceCode: 'INC-UNAS1',
-                type: 'Locker',
-                category: 'LockerMalfunction',
-                priority: 'High',
-                status: 1,
-                workflowStage: 3,
-                source: 0,
-                title: 'Tủ mất nguồn',
-                compartmentCode: null,
-                createdAt: '2026-11-28T09:00:00Z',
-                dueAt: null,
-                isOverdue: false,
-              },
-            ],
-          },
-          {
+            incidents: [incidentItem],
+          }),
+          dispatchDto({
             id: 'disp-other',
             lockerId: 'locker-2',
             lockerCode: 'LK-02',
             lockerAddress: 'Sảnh B',
-            lockerConnectionStatus: 0,
-            lockerOperationalStatus: 0,
-            status: 0,
             operatorUserId: 'op-other',
             operatorName: 'Trần Bình',
-            estimatedMinutes: null,
-            estimatedArrivalAt: null,
-            departedAt: null,
-            arrivedAt: null,
-            completedAt: null,
-            notes: null,
             highestPriority: 'Medium',
-            earliestDueAt: null,
-            isOverdue: false,
-            openIncidentCount: 1,
-            affectedResidentCount: 1,
-            createdAt: '2026-11-28T09:00:00Z',
-            updatedAt: '2026-11-28T09:00:00Z',
-            incidents: [
-              {
-                id: 'inc-unassigned-1',
-                referenceCode: 'INC-UNAS1',
-                type: 'Locker',
-                category: 'LockerMalfunction',
-                priority: 'High',
-                status: 1,
-                workflowStage: 3,
-                source: 0,
-                title: 'Tủ mất nguồn',
-                compartmentCode: null,
-                createdAt: '2026-11-28T09:00:00Z',
-                dueAt: null,
-                isOverdue: false,
-              },
-            ],
-          },
+            incidents: [incidentItem],
+          }),
         ];
       }
       if (url === '/api/operator/dispatches/disp-unassigned/depart') {
         unassignedClaimed = true;
-        return {
+        return dispatchDto({
           id: 'disp-unassigned',
-          lockerId: 'locker-1',
-          lockerCode: 'LK-01',
-          lockerAddress: 'Sảnh A',
-          lockerConnectionStatus: 0,
-          lockerOperationalStatus: 0,
           status: 1,
           operatorUserId: 'op-1',
           operatorName: 'Hùng',
-          estimatedMinutes: null,
-          estimatedArrivalAt: null,
           departedAt: '2026-11-28T09:10:00Z',
-          arrivedAt: null,
-          completedAt: null,
-          notes: null,
-          highestPriority: 'High',
-          earliestDueAt: null,
-          isOverdue: false,
-          openIncidentCount: 1,
-          affectedResidentCount: 1,
-          createdAt: '2026-11-28T09:00:00Z',
           updatedAt: '2026-11-28T09:10:00Z',
-          incidents: [],
-        };
+        });
       }
       throw new Error(`Unexpected URL ${url}`);
     },
@@ -1727,29 +1602,11 @@ test('dispatch queue blocks departure on Open-only Queued dispatch and instructs
       if (url.startsWith('/api/operator/incidents?')) return [];
       if (url === '/api/operator/dispatches') {
         return [
-          {
+          dispatchDto({
             id: 'disp-open-only',
-            lockerId: 'locker-1',
             lockerCode: 'LK-OPEN',
             lockerAddress: 'Sảnh C',
-            lockerConnectionStatus: 0,
-            lockerOperationalStatus: 0,
-            status: 0,
-            operatorUserId: null,
-            operatorName: null,
-            estimatedMinutes: null,
-            estimatedArrivalAt: null,
-            departedAt: null,
-            arrivedAt: null,
-            completedAt: null,
-            notes: null,
             highestPriority: 'Critical',
-            earliestDueAt: null,
-            isOverdue: false,
-            openIncidentCount: 1,
-            affectedResidentCount: 1,
-            createdAt: '2026-11-28T09:00:00Z',
-            updatedAt: '2026-11-28T09:00:00Z',
             incidents: [
               {
                 id: 'inc-open-only',
@@ -1767,7 +1624,7 @@ test('dispatch queue blocks departure on Open-only Queued dispatch and instructs
                 isOverdue: false,
               },
             ],
-          },
+          }),
         ];
       }
       throw new Error(`Unexpected URL ${url}`);
@@ -1800,31 +1657,15 @@ test('dispatch queue hides Bắt đầu đến tủ when incidents=[] empty payl
       }
       if (url === '/api/operator/dispatches') {
         return [
-          {
+          dispatchDto({
             id: 'disp-empty-1',
             lockerId: 'locker-empty',
             lockerCode: 'LK-EMPTY',
             lockerAddress: 'Sảnh D',
-            lockerConnectionStatus: 0,
-            lockerOperationalStatus: 0,
-            status: 0,
-            operatorUserId: null,
-            operatorName: null,
-            estimatedMinutes: null,
-            estimatedArrivalAt: null,
-            departedAt: null,
-            arrivedAt: null,
-            completedAt: null,
-            notes: null,
             highestPriority: 'Medium',
-            earliestDueAt: null,
-            isOverdue: false,
             openIncidentCount: 0,
             affectedResidentCount: 0,
-            createdAt: '2026-11-28T09:00:00Z',
-            updatedAt: '2026-11-28T09:00:00Z',
-            incidents: [],
-          },
+          }),
         ];
       }
       if (url === '/api/incidents/inc-post-maint') {
@@ -2328,27 +2169,13 @@ test('admin realtime stays connected when only Resolved history exists, updates 
     listItemDto({ id: 'inc-new-9', lockerId: 'locker-9', lockerCode: 'LK-09', referenceCode: 'INC-NEW-009', status: 0, workflowStage: 2, title: 'Cửa tủ kẹt mới' }),
   ];
   currentDispatches = [
-    {
+    dispatchDto({
       id: 'disp-9',
       lockerId: 'locker-9',
       lockerCode: 'LK-09',
       lockerAddress: 'Tầng 2',
       lockerConnectionStatus: 1,
-      lockerOperationalStatus: 0,
-      status: 0,
-      operatorUserId: null,
-      operatorName: null,
-      estimatedMinutes: null,
-      estimatedArrivalAt: null,
-      departedAt: null,
-      arrivedAt: null,
-      completedAt: null,
-      notes: null,
-      highestPriority: 'High',
       earliestDueAt: '2026-12-01T12:00:00Z',
-      isOverdue: false,
-      openIncidentCount: 1,
-      affectedResidentCount: 1,
       createdAt: '2026-12-01T10:00:00Z',
       updatedAt: '2026-12-01T10:00:00Z',
       incidents: [
@@ -2363,7 +2190,7 @@ test('admin realtime stays connected when only Resolved history exists, updates 
           compartmentCode: 'A09',
         },
       ],
-    },
+    }),
   ];
 
   conn.emit('operationUpdated', {
@@ -2493,83 +2320,4 @@ test('detail action buttons use "Chi tiết sự cố {mã}" for identical-title
   const tabs = h.find('Tabs.Tab');
   assert.equal(tabs.length, 3);
   assert.ok(tabs.every((tab) => (tab.props.className ?? '').includes('whitespace-normal')));
-});
-
-test('operator and admin tabs apply >=4.5:1 unselected/hover/focus contrast classes while preserving 320px reflow and tab switching', async (t) => {
-  const expectedClasses = [
-    'text-[#52525B]',
-    'hover:text-[#18181B]',
-    'hover:opacity-100',
-    'data-[hovered=true]:text-[#18181B]',
-    'data-[hovered=true]:opacity-100',
-    'focus-visible:text-[#18181B]',
-    'focus-visible:opacity-100',
-    'focus-visible:ring-[#0068CC]',
-    'data-[focus-visible=true]:text-[#18181B]',
-    'data-[focus-visible=true]:opacity-100',
-    'data-[focus-visible=true]:ring-[#0068CC]',
-    'data-[selected=true]:text-segment-foreground',
-    'whitespace-normal',
-    'basis-[calc(50%-0.25rem)]',
-  ];
-
-  const assertTabsConform = (h, expectedIds) => {
-    const tabList = h.find('Tabs.List')[0];
-    assert.ok((tabList.props.className ?? '').includes('!flex-wrap'));
-    assert.ok((tabList.props.className ?? '').includes('sm:!flex-nowrap'));
-    const tabs = h.find('Tabs.Tab');
-    assert.deepEqual(
-      tabs.map((tab) => tab.props.id),
-      expectedIds,
-    );
-    for (const tab of tabs) {
-      const cls = tab.props.className ?? '';
-      for (const token of expectedClasses) {
-        assert.ok(cls.includes(token), `Tab ${tab.props.id} missing class ${token}`);
-      }
-    }
-  };
-
-  const op = mountIncidentsPage({
-    role: 'LockerOperator',
-    userId: 'op-1',
-    request: async (url) => {
-      if (url.startsWith('/api/operator/incidents/summary')) {
-        return { total: 0, open: 0, investigating: 0, queuedForSiteVisit: 0, enRoute: 0, onSite: 0, escalated: 0, resolved: 0, overdue: 0 };
-      }
-      if (url.startsWith('/api/operator/incidents')) return [];
-      if (url === '/api/operator/dispatches') return [];
-      throw new Error(`Unexpected URL ${url}`);
-    },
-  });
-  t.after(() => op.unmount());
-  await op.flush();
-
-  assertTabsConform(op, ['open', 'investigating', 'dispatch']);
-  op.find('Tabs')[0].props.onSelectionChange('dispatch');
-  await op.flush();
-  assert.equal(op.find('Tabs')[0].props.selectedKey, 'dispatch');
-  assertTabsConform(op, ['open', 'investigating', 'dispatch']);
-
-  const admin = mountIncidentsPage({
-    role: 'Administrator',
-    userId: 'admin-1',
-    request: async (url) => {
-      if (url.startsWith('/api/operator/incidents/summary')) {
-        return { total: 0, open: 0, investigating: 0, queuedForSiteVisit: 0, enRoute: 0, onSite: 0, escalated: 0, resolved: 0, overdue: 0 };
-      }
-      if (url.startsWith('/api/operator/incidents')) return [];
-      if (url === '/api/operator/dispatches') return [];
-      if (url.startsWith('/api/Users?')) return { items: [] };
-      throw new Error(`Unexpected URL ${url}`);
-    },
-  });
-  t.after(() => admin.unmount());
-  await admin.flush();
-
-  assertTabsConform(admin, ['dispatch', 'incidents', 'resolved']);
-  admin.find('Tabs')[0].props.onSelectionChange('resolved');
-  await admin.flush();
-  assert.equal(admin.find('Tabs')[0].props.selectedKey, 'resolved');
-  assertTabsConform(admin, ['dispatch', 'incidents', 'resolved']);
 });

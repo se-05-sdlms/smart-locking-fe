@@ -13,9 +13,7 @@ import {
   Card,
   Chip,
   Label,
-  ListBox,
   SearchField,
-  Select,
   Skeleton,
   Table,
   Tabs,
@@ -24,10 +22,8 @@ import {
   toast,
 } from '@heroui/react';
 import ArrowRotateRight from '@gravity-ui/icons/ArrowRotateRight';
-import ChevronDown from '@gravity-ui/icons/ChevronDown';
 import ChevronRight from '@gravity-ui/icons/ChevronRight';
 import CircleCheck from '@gravity-ui/icons/CircleCheck';
-import CircleExclamation from '@gravity-ui/icons/CircleExclamation';
 import CircleInfo from '@gravity-ui/icons/CircleInfo';
 import Funnel from '@gravity-ui/icons/Funnel';
 import Magnifier from '@gravity-ui/icons/Magnifier';
@@ -36,11 +32,13 @@ import Xmark from '@gravity-ui/icons/Xmark';
 import { DispatchDepartureDialog } from './dispatch-departure-dialog';
 import {
   DispatchStatusChip,
+  ErrorAlert,
   formatIncidentDateTime,
   formatShortTime,
   type IncidentChangedEvent,
   IncidentDetailDrawer,
   IncidentStatusChip,
+  OptionSelect,
   PriorityChip,
   WorkflowStageChip,
 } from './incident-detail-drawer';
@@ -183,8 +181,12 @@ export default function OperatorIncidentsPage() {
       : false
     : undefined;
 
-  const loadIncidents = useCallback(
-    (signal: AbortSignal) =>
+  const {
+    state: incidentsState,
+    reload: reloadIncidents,
+    refresh: refreshIncidents,
+  } = useAsyncResource(
+    (signal) =>
       listOperatorIncidents(effectiveStatusFilter, signal, {
         type: typeFilter === 'all' ? undefined : typeFilter,
         assignedOperatorUserId:
@@ -194,6 +196,7 @@ export default function OperatorIncidentsPage() {
         includeResolved,
         awaitingAcknowledgement,
       }),
+    getIncidentLoadErrorMessage,
     [
       effectiveStatusFilter,
       typeFilter,
@@ -205,45 +208,18 @@ export default function OperatorIncidentsPage() {
     ],
   );
 
-  const loadDispatches = useCallback(
-    (signal: AbortSignal) =>
-      listLockerDispatches(
-        { includeCompleted: false, assignedToMe: !isAdmin && assignedToMeOnly },
-        signal,
-      ),
-    [isAdmin, assignedToMeOnly],
-  );
-
-  const loadSummary = useCallback(
-    (signal: AbortSignal) => getIncidentSummary(signal),
-    [],
-  );
-
-  const {
-    state: incidentsState,
-    reload: reloadIncidents,
-    refresh: refreshIncidents,
-  } = useAsyncResource(loadIncidents, getIncidentLoadErrorMessage, [
-    effectiveStatusFilter,
-    typeFilter,
-    operatorFilter,
-    siteFilter,
-    includeResolved,
-    awaitingAcknowledgement,
-    isAdmin,
-  ]);
-
   const {
     state: dispatchState,
     reload: reloadDispatches,
     refresh: refreshDispatches,
-  } = useAsyncResource(loadDispatches, getIncidentLoadErrorMessage, [
-    isAdmin,
-    assignedToMeOnly,
-  ]);
+  } = useAsyncResource(
+    (signal) => listLockerDispatches(!isAdmin && assignedToMeOnly, signal),
+    getIncidentLoadErrorMessage,
+    [isAdmin, assignedToMeOnly],
+  );
 
   const { state: summaryState, refresh: refreshSummary } = useAsyncResource(
-    loadSummary,
+    getIncidentSummary,
     getIncidentLoadErrorMessage,
     [],
   );
@@ -301,36 +277,25 @@ export default function OperatorIncidentsPage() {
     () => incidents.filter((incident) => matchesKeyword(incident, keyword)),
     [incidents, keyword],
   );
-  const openTabCount = useMemo(() => {
-    if (!isAdmin) {
-      return (
-        summaryState.data?.awaitingAcknowledgement ??
-        summaryState.data?.open ??
-        (activeTab === 'open' ? incidents.length : 0)
-      );
-    }
-    return summaryState.data
+  const openTabCount = !isAdmin
+    ? (summaryState.data?.awaitingAcknowledgement ??
+      summaryState.data?.open ??
+      (activeTab === 'open' ? incidents.length : 0))
+    : summaryState.data
       ? summaryState.data.open +
-          summaryState.data.investigating +
-          summaryState.data.escalated
+        summaryState.data.investigating +
+        summaryState.data.escalated
       : incidents.filter((item) => item.status !== 'Resolved').length;
-  }, [isAdmin, activeTab, summaryState.data, incidents]);
-  const investigatingTabCount = useMemo(() => {
-    return (
-      summaryState.data?.investigating ??
-      (activeTab === 'investigating'
-        ? incidents.filter((item) => item.status === 'Investigating').length
-        : 0)
-    );
-  }, [activeTab, summaryState.data, incidents]);
-  const resolvedTabCount = useMemo(() => {
-    return (
-      summaryState.data?.resolved ??
-      (activeTab === 'resolved'
-        ? incidents.filter((item) => item.status === 'Resolved').length
-        : 0)
-    );
-  }, [activeTab, summaryState.data, incidents]);
+  const investigatingTabCount =
+    summaryState.data?.investigating ??
+    (activeTab === 'investigating'
+      ? incidents.filter((item) => item.status === 'Investigating').length
+      : 0);
+  const resolvedTabCount =
+    summaryState.data?.resolved ??
+    (activeTab === 'resolved'
+      ? incidents.filter((item) => item.status === 'Resolved').length
+      : 0);
 
   const realtimeLockerIds = useMemo(
     () => [
@@ -440,20 +405,7 @@ export default function OperatorIncidentsPage() {
     }
 
     if (dispatchState.status === 'error' && !dispatchState.data) {
-      return (
-        <Alert role="alert" status="danger">
-          <Alert.Indicator>
-            <CircleExclamation aria-hidden="true" className="size-5" />
-          </Alert.Indicator>
-          <Alert.Content>
-            <Alert.Description>{dispatchState.message}</Alert.Description>
-          </Alert.Content>
-          <Button size="sm" variant="secondary" onPress={reloadDispatches}>
-            <ArrowRotateRight aria-hidden="true" className="size-4" />
-            Thử lại
-          </Button>
-        </Alert>
-      );
+      return <ErrorAlert message={dispatchState.message} onRetry={reloadDispatches} />;
     }
 
     if (!dispatches.length) {
@@ -705,20 +657,7 @@ export default function OperatorIncidentsPage() {
     }
 
     if (incidentsState.status === 'error' && !incidentsState.data) {
-      return (
-        <Alert role="alert" status="danger">
-          <Alert.Indicator>
-            <CircleExclamation aria-hidden="true" className="size-5" />
-          </Alert.Indicator>
-          <Alert.Content>
-            <Alert.Description>{incidentsState.message}</Alert.Description>
-          </Alert.Content>
-          <Button size="sm" variant="secondary" onPress={reloadIncidents}>
-            <ArrowRotateRight aria-hidden="true" className="size-4" />
-            Thử lại
-          </Button>
-        </Alert>
-      );
+      return <ErrorAlert message={incidentsState.message} onRetry={reloadIncidents} />;
     }
 
     if (!visibleIncidents.length) {
@@ -934,30 +873,25 @@ export default function OperatorIncidentsPage() {
               Chuyến của tôi
             </Button>
           ) : null}
-          {isAdmin && activeTab === 'incidents' ? (
-            <Button
-              size="sm"
-              variant={statusFilter === 'Open' ? 'primary' : 'secondary'}
-              onPress={() =>
-                setStatusFilter((prev) => (prev === 'Open' ? 'all' : 'Open'))
-              }
-            >
-              Chưa tiếp nhận
-            </Button>
-          ) : null}
-          {isAdmin && activeTab === 'incidents' ? (
-            <Button
-              size="sm"
-              variant={statusFilter === 'Escalated' ? 'primary' : 'secondary'}
-              onPress={() =>
-                setStatusFilter((prev) =>
-                  prev === 'Escalated' ? 'all' : 'Escalated',
-                )
-              }
-            >
-              Chuyển cấp
-            </Button>
-          ) : null}
+          {isAdmin && activeTab === 'incidents'
+            ? (
+                [
+                  ['Open', 'Chưa tiếp nhận'],
+                  ['Escalated', 'Chuyển cấp'],
+                ] as const
+              ).map(([target, label]) => (
+                <Button
+                  key={target}
+                  size="sm"
+                  variant={statusFilter === target ? 'primary' : 'secondary'}
+                  onPress={() =>
+                    setStatusFilter((prev) => (prev === target ? 'all' : target))
+                  }
+                >
+                  {label}
+                </Button>
+              ))
+            : null}
           <Button
             isDisabled={
               incidentsState.status === 'loading' ||
@@ -997,122 +931,58 @@ export default function OperatorIncidentsPage() {
             </SearchField>
 
             {isAdmin && activeTab === 'incidents' ? (
-              <Select
-                aria-label="Lọc theo trạng thái"
+              <OptionSelect
+                ariaLabel="Lọc theo trạng thái"
                 className="w-full sm:w-48"
+                options={INCIDENT_OPEN_STATUS_FILTER_OPTIONS.map((o) => ({
+                  id: o.value,
+                  label: o.label,
+                }))}
+                prefix={<Funnel aria-hidden="true" className="size-4 text-accent" />}
                 value={statusFilter}
-                variant="secondary"
-                onChange={(value) =>
-                  setStatusFilter(value as IncidentStatusFilter)
-                }
-              >
-                <Select.Trigger>
-                  <Funnel aria-hidden="true" className="size-4 text-accent" />
-                  <Select.Value />
-                  <Select.Indicator>
-                    <ChevronDown aria-hidden="true" className="size-4" />
-                  </Select.Indicator>
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    {INCIDENT_OPEN_STATUS_FILTER_OPTIONS.map((option) => (
-                      <ListBox.Item
-                        key={option.value}
-                        id={option.value}
-                        textValue={option.label}
-                      >
-                        {option.label}
-                      </ListBox.Item>
-                    ))}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
+                onChange={(value) => setStatusFilter(value as IncidentStatusFilter)}
+              />
             ) : null}
 
-            <Select
-              aria-label="Lọc theo loại sự cố"
+            <OptionSelect
+              ariaLabel="Lọc theo loại sự cố"
               className="w-full sm:w-44"
+              options={[
+                { id: 'all', label: 'Tất cả loại' },
+                ...Object.entries(INCIDENT_TYPE_LABELS).map(([id, label]) => ({
+                  id,
+                  label,
+                })),
+              ]}
               value={typeFilter}
-              variant="secondary"
-              onChange={(value) => setTypeFilter(String(value))}
-            >
-              <Select.Trigger>
-                <Select.Value />
-                <Select.Indicator>
-                  <ChevronDown aria-hidden="true" className="size-4" />
-                </Select.Indicator>
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  <ListBox.Item id="all" textValue="Tất cả loại">
-                    Tất cả loại
-                  </ListBox.Item>
-                  {Object.entries(INCIDENT_TYPE_LABELS).map(([key, label]) => (
-                    <ListBox.Item key={key} id={key} textValue={label}>
-                      {label}
-                    </ListBox.Item>
-                  ))}
-                </ListBox>
-              </Select.Popover>
-            </Select>
+              onChange={setTypeFilter}
+            />
 
-            <Select
-              aria-label="Lọc theo hình thức xử lý"
+            <OptionSelect
+              ariaLabel="Lọc theo hình thức xử lý"
               className="w-full sm:w-44"
+              options={[
+                { id: 'all', label: 'Mọi hình thức' },
+                { id: 'site', label: 'Cần đến tủ' },
+                { id: 'remote', label: 'Xử lý từ xa' },
+              ]}
               value={siteFilter}
-              variant="secondary"
               onChange={(value) =>
                 setSiteFilter(value as 'all' | 'site' | 'remote')
               }
-            >
-              <Select.Trigger>
-                <Select.Value />
-                <Select.Indicator>
-                  <ChevronDown aria-hidden="true" className="size-4" />
-                </Select.Indicator>
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  <ListBox.Item id="all" textValue="Mọi hình thức">
-                    Mọi hình thức
-                  </ListBox.Item>
-                  <ListBox.Item id="site" textValue="Cần đến tủ">
-                    Cần đến tủ
-                  </ListBox.Item>
-                  <ListBox.Item id="remote" textValue="Xử lý từ xa">
-                    Xử lý từ xa
-                  </ListBox.Item>
-                </ListBox>
-              </Select.Popover>
-            </Select>
+            />
 
             {isAdmin && operators.length > 0 ? (
-              <Select
-                aria-label="Lọc theo nhân viên phụ trách"
+              <OptionSelect
+                ariaLabel="Lọc theo nhân viên phụ trách"
                 className="w-full sm:w-52"
+                options={[
+                  { id: 'all', label: 'Tất cả nhân viên' },
+                  ...operators.map((op) => ({ id: op.id, label: op.name })),
+                ]}
                 value={operatorFilter}
-                variant="secondary"
-                onChange={(value) => setOperatorFilter(String(value))}
-              >
-                <Select.Trigger>
-                  <Select.Value />
-                  <Select.Indicator>
-                    <ChevronDown aria-hidden="true" className="size-4" />
-                  </Select.Indicator>
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    <ListBox.Item id="all" textValue="Tất cả nhân viên">
-                      Tất cả nhân viên
-                    </ListBox.Item>
-                    {operators.map((op) => (
-                      <ListBox.Item key={op.id} id={op.id} textValue={op.name}>
-                        {op.name}
-                      </ListBox.Item>
-                    ))}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
+                onChange={setOperatorFilter}
+              />
             ) : null}
           </div>
 
@@ -1167,33 +1037,16 @@ export default function OperatorIncidentsPage() {
                         </Alert.Content>
                       </Alert>
                     ) : (
-                      <Select
-                        aria-label="Chọn nhân viên đi tủ"
+                      <OptionSelect
+                        ariaLabel="Chọn nhân viên đi tủ"
                         className="w-full"
+                        options={assignCandidates.map((op) => ({
+                          id: op.id,
+                          label: op.name,
+                        }))}
                         value={assignCandidateId || undefined}
-                        variant="secondary"
-                        onChange={(val) => setAssignCandidateId(String(val))}
-                      >
-                        <Select.Trigger>
-                          <Select.Value />
-                          <Select.Indicator>
-                            <ChevronDown aria-hidden="true" className="size-4" />
-                          </Select.Indicator>
-                        </Select.Trigger>
-                        <Select.Popover>
-                          <ListBox>
-                            {assignCandidates.map((op) => (
-                              <ListBox.Item
-                                key={op.id}
-                                id={op.id}
-                                textValue={op.name}
-                              >
-                                {op.name}
-                              </ListBox.Item>
-                            ))}
-                          </ListBox>
-                        </Select.Popover>
-                      </Select>
+                        onChange={setAssignCandidateId}
+                      />
                     )}
                   </div>
                 ) : dispatchModal?.kind === 'arrive' ? (
@@ -1233,19 +1086,7 @@ export default function OperatorIncidentsPage() {
                   />
                 </TextField>
 
-                {modalError ? (
-                  <Alert role="alert" status="danger">
-                    <Alert.Indicator>
-                      <CircleExclamation
-                        aria-hidden="true"
-                        className="size-5"
-                      />
-                    </Alert.Indicator>
-                    <Alert.Content>
-                      <Alert.Description>{modalError}</Alert.Description>
-                    </Alert.Content>
-                  </Alert>
-                ) : null}
+                {modalError ? <ErrorAlert message={modalError} /> : null}
               </AlertDialog.Body>
               <AlertDialog.Footer>
                 <Button

@@ -54,16 +54,11 @@ export type LockerDispatchSummaryDto = {
   version?: number;
 };
 
-export type LockerDispatchSummary = {
-  id: string;
+export type LockerDispatchSummary = Omit<
+  LockerDispatchSummaryDto,
+  'status' | 'version'
+> & {
   status: LockerDispatchStatus;
-  operatorUserId: string | null;
-  operatorName: string | null;
-  estimatedMinutes: number | null;
-  estimatedArrivalAt: string | null;
-  departedAt: string | null;
-  arrivedAt: string | null;
-  affectedIncidentCount: number;
   version: number;
 };
 
@@ -81,12 +76,8 @@ export type IncidentPlaybookDto = {
   steps: IncidentPlaybookStepDto[];
 };
 
-export type IncidentPlaybook = {
-  category: string;
-  categoryLabel: string;
+export type IncidentPlaybook = Omit<IncidentPlaybookDto, 'handlingMode'> & {
   handlingMode: IncidentHandlingMode;
-  summary: string;
-  steps: IncidentPlaybookStepDto[];
 };
 
 export type IncidentListItemDto = {
@@ -303,49 +294,32 @@ export type IncidentDetail = IncidentListItem & {
   slaEscalationId: string | null;
 };
 
-export type LockerDispatchIncidentItem = {
-  id: string;
-  referenceCode: string;
-  type: string;
-  category: string | null;
+export type LockerDispatchIncidentItem = Omit<
+  LockerDispatchIncidentItemDto,
+  'priority' | 'status' | 'workflowStage' | 'source'
+> & {
   priority: IncidentPriority;
   status: IncidentStatus;
   workflowStage: IncidentWorkflowStage;
   source: IncidentSource;
-  title: string;
-  compartmentCode: string | null;
-  createdAt: string;
-  dueAt: string | null;
-  isOverdue: boolean;
 };
 
-export type LockerDispatchQueueItem = {
-  id: string;
-  lockerId: string;
-  lockerCode: string;
-  lockerAddress: string;
+export type LockerDispatchQueueItem = Omit<
+  LockerDispatchQueueItemDto,
+  | 'lockerConnectionStatus'
+  | 'lockerOperationalStatus'
+  | 'status'
+  | 'highestPriority'
+  | 'incidents'
+  | 'version'
+  | 'assignedByUserId'
+  | 'assignedAt'
+> & {
   isLockerOnline: boolean;
-  isLockerOperational: boolean;
   status: LockerDispatchStatus;
-  operatorUserId: string | null;
-  operatorName: string | null;
-  estimatedMinutes: number | null;
-  estimatedArrivalAt: string | null;
-  departedAt: string | null;
-  arrivedAt: string | null;
-  completedAt: string | null;
-  notes: string | null;
   highestPriority: IncidentPriority;
-  earliestDueAt: string | null;
-  isOverdue: boolean;
-  openIncidentCount: number;
-  affectedResidentCount: number;
-  createdAt: string;
-  updatedAt: string;
   incidents: LockerDispatchIncidentItem[];
   version: number;
-  assignedByUserId: string | null;
-  assignedAt: string | null;
 };
 
 export type IncidentStatusFilter =

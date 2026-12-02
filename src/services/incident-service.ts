@@ -61,6 +61,7 @@ const DISPATCH_STATUSES = [
   'Completed',
   'Cancelled',
 ] as const;
+const PRIORITIES = ['Critical', 'High', 'Medium', 'Low'] as const;
 
 function mapEnum<T extends string>(
   value: unknown,
@@ -117,15 +118,7 @@ export function toDispatchStatus(value: unknown): LockerDispatchStatus {
 }
 
 export function toIncidentPriority(value: unknown): IncidentPriority {
-  if (
-    value === 'Critical' ||
-    value === 'High' ||
-    value === 'Medium' ||
-    value === 'Low'
-  ) {
-    return value;
-  }
-  return 'Medium';
+  return mapEnum<IncidentPriority>(value, PRIORITIES, 'Medium');
 }
 
 export function toIncidentStatusDto(
@@ -151,15 +144,8 @@ export function mapDispatchSummary(
 ): LockerDispatchSummary | null {
   if (!dto) return null;
   return {
-    id: dto.id,
+    ...dto,
     status: toDispatchStatus(dto.status),
-    operatorUserId: dto.operatorUserId,
-    operatorName: dto.operatorName,
-    estimatedMinutes: dto.estimatedMinutes,
-    estimatedArrivalAt: dto.estimatedArrivalAt,
-    departedAt: dto.departedAt,
-    arrivedAt: dto.arrivedAt,
-    affectedIncidentCount: dto.affectedIncidentCount,
     version: dto.version ?? 1,
   };
 }
@@ -169,10 +155,8 @@ export function mapPlaybook(
 ): IncidentPlaybook | null {
   if (!dto) return null;
   return {
-    category: dto.category,
-    categoryLabel: dto.categoryLabel,
+    ...dto,
     handlingMode: toIncidentHandlingMode(dto.handlingMode),
-    summary: dto.summary,
     steps: dto.steps ?? [],
   };
 }
@@ -257,78 +241,39 @@ function mapDispatchIncidentItem(
 ): LockerDispatchIncidentItem {
   const status = toIncidentStatus(dto.status);
   return {
-    id: dto.id,
-    referenceCode: dto.referenceCode,
-    type: dto.type,
-    category: dto.category,
+    ...dto,
     priority: toIncidentPriority(dto.priority),
     status,
     workflowStage: toIncidentWorkflowStage(dto.workflowStage, status),
     source: toIncidentSource(dto.source),
-    title: dto.title,
-    compartmentCode: dto.compartmentCode,
-    createdAt: dto.createdAt,
-    dueAt: dto.dueAt,
-    isOverdue: dto.isOverdue,
   };
 }
 
 export function mapDispatchQueueItem(
   dto: LockerDispatchQueueItemDto,
 ): LockerDispatchQueueItem {
-  const isOnline =
-    dto.lockerConnectionStatus === 0 ||
-    dto.lockerConnectionStatus === 'Online';
-  const isOperational =
-    dto.lockerOperationalStatus === 0 ||
-    dto.lockerOperationalStatus === 'Operational';
+  const {
+    lockerConnectionStatus,
+    lockerOperationalStatus: _lockerOperationalStatus,
+    assignedByUserId: _assignedByUserId,
+    assignedAt: _assignedAt,
+    ...rest
+  } = dto;
 
   return {
-    id: dto.id,
-    lockerId: dto.lockerId,
-    lockerCode: dto.lockerCode,
-    lockerAddress: dto.lockerAddress,
-    isLockerOnline: isOnline,
-    isLockerOperational: isOperational,
+    ...rest,
+    isLockerOnline:
+      lockerConnectionStatus === 0 || lockerConnectionStatus === 'Online',
     status: toDispatchStatus(dto.status),
-    operatorUserId: dto.operatorUserId,
-    operatorName: dto.operatorName,
-    estimatedMinutes: dto.estimatedMinutes,
-    estimatedArrivalAt: dto.estimatedArrivalAt,
-    departedAt: dto.departedAt,
-    arrivedAt: dto.arrivedAt,
-    completedAt: dto.completedAt,
-    notes: dto.notes,
     highestPriority: toIncidentPriority(dto.highestPriority),
-    earliestDueAt: dto.earliestDueAt,
-    isOverdue: dto.isOverdue,
-    openIncidentCount: dto.openIncidentCount,
-    affectedResidentCount: dto.affectedResidentCount,
-    createdAt: dto.createdAt,
-    updatedAt: dto.updatedAt,
     incidents: (dto.incidents ?? []).map(mapDispatchIncidentItem),
     version: dto.version ?? 1,
-    assignedByUserId: dto.assignedByUserId ?? null,
-    assignedAt: dto.assignedAt ?? null,
   };
 }
 
 // ---------------------------------------------------------------------------
 // Rules (mirror IncidentService)
 // ---------------------------------------------------------------------------
-
-export function getOperatorTransitions(
-  status: IncidentStatus,
-): IncidentTransition[] {
-  switch (status) {
-    case 'Open':
-      return ['Investigating', 'Escalated'];
-    case 'Investigating':
-      return ['Resolved', 'Escalated'];
-    default:
-      return [];
-  }
-}
 
 export function getAllowedTransitions(
   status: IncidentStatus,
@@ -397,7 +342,6 @@ export function buildIncidentStatusRequest(
 // ---------------------------------------------------------------------------
 
 export type IncidentListFilters = {
-  lockerId?: string;
   type?: string;
   assignedOperatorUserId?: string;
   requiresSiteVisit?: boolean;
@@ -412,7 +356,6 @@ export async function listOperatorIncidents(
 ): Promise<IncidentListItem[]> {
   const params = new URLSearchParams();
   if (filter !== 'all') params.set('status', filter);
-  if (extra?.lockerId) params.set('lockerId', extra.lockerId);
   if (extra?.type) params.set('type', extra.type);
   if (extra?.assignedOperatorUserId)
     params.set('assignedOperatorUserId', extra.assignedOperatorUserId);
@@ -542,16 +485,12 @@ export async function assignIncidentOperator(
 }
 
 export async function listLockerDispatches(
-  options?: { includeCompleted?: boolean; lockerId?: string; assignedToMe?: boolean },
+  assignedToMe?: boolean,
   signal?: AbortSignal,
 ): Promise<LockerDispatchQueueItem[]> {
-  const params = new URLSearchParams();
-  if (options?.includeCompleted) params.set('includeCompleted', 'true');
-  if (options?.lockerId) params.set('lockerId', options.lockerId);
-  if (options?.assignedToMe) params.set('assignedToMe', 'true');
-  const qs = params.toString();
+  const query = assignedToMe ? '?assignedToMe=true' : '';
   const response = await apiRequest<LockerDispatchQueueItemDto[]>(
-    `/api/operator/dispatches${qs ? `?${qs}` : ''}`,
+    `/api/operator/dispatches${query}`,
     { signal },
   );
 
@@ -574,116 +513,89 @@ export async function getDispatchCandidates(
   }));
 }
 
-export async function assignLockerDispatch(
+async function mutateDispatch(
+  dispatchId: string,
+  suffix: string,
+  body: unknown,
+  method: 'POST' | 'PATCH' = 'POST',
+): Promise<LockerDispatchQueueItem> {
+  const response = await apiRequest<LockerDispatchQueueItemDto>(
+    `/api/operator/dispatches/${encodeURIComponent(dispatchId)}/${suffix}`,
+    { method, body: JSON.stringify(body) },
+  );
+  return mapDispatchQueueItem(response);
+}
+
+const etaBody = (
+  estimatedMinutes?: number | null,
+  notes?: string,
+  idempotencyKey?: string | null,
+) => ({
+  estimatedMinutes: estimatedMinutes ?? null,
+  notes: notes?.trim() || null,
+  idempotencyKey: idempotencyKey?.trim() || null,
+});
+
+export function assignLockerDispatch(
   dispatchId: string,
   operatorUserId: string,
   expectedOperatorUserId?: string | null,
   expectedVersion?: number,
   notes?: string,
-): Promise<LockerDispatchQueueItem> {
-  const response = await apiRequest<LockerDispatchQueueItemDto>(
-    `/api/operator/dispatches/${encodeURIComponent(dispatchId)}/assign`,
+) {
+  return mutateDispatch(
+    dispatchId,
+    'assign',
     {
-      method: 'PATCH',
-      body: JSON.stringify({
-        operatorUserId,
-        expectedOperatorUserId: expectedOperatorUserId ?? null,
-        expectedVersion: expectedVersion ?? null,
-        notes: notes?.trim() || null,
-      }),
+      operatorUserId,
+      expectedOperatorUserId: expectedOperatorUserId ?? null,
+      expectedVersion: expectedVersion ?? null,
+      notes: notes?.trim() || null,
     },
+    'PATCH',
   );
-
-  return mapDispatchQueueItem(response);
 }
 
-export async function cancelLockerDispatch(
-  dispatchId: string,
-  reason: string,
-): Promise<LockerDispatchQueueItem> {
-  const response = await apiRequest<LockerDispatchQueueItemDto>(
-    `/api/operator/dispatches/${encodeURIComponent(dispatchId)}/cancel`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ reason: reason.trim() }),
-    },
-  );
-
-  return mapDispatchQueueItem(response);
-}
-
-export async function departLockerDispatch(
+export function departLockerDispatch(
   dispatchId: string,
   estimatedMinutes?: number | null,
   notes?: string,
   idempotencyKey?: string | null,
-): Promise<LockerDispatchQueueItem> {
-  const response = await apiRequest<LockerDispatchQueueItemDto>(
-    `/api/operator/dispatches/${encodeURIComponent(dispatchId)}/depart`,
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        estimatedMinutes: estimatedMinutes ?? null,
-        notes: notes?.trim() || null,
-        idempotencyKey: idempotencyKey?.trim() || null,
-      }),
-    },
+) {
+  return mutateDispatch(
+    dispatchId,
+    'depart',
+    etaBody(estimatedMinutes, notes, idempotencyKey),
   );
-
-  return mapDispatchQueueItem(response);
 }
 
-export async function updateLockerDispatchEta(
+export function updateLockerDispatchEta(
   dispatchId: string,
   estimatedMinutes?: number | null,
   notes?: string,
   idempotencyKey?: string | null,
-): Promise<LockerDispatchQueueItem> {
-  const response = await apiRequest<LockerDispatchQueueItemDto>(
-    `/api/operator/dispatches/${encodeURIComponent(dispatchId)}/eta`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify({
-        estimatedMinutes: estimatedMinutes ?? null,
-        notes: notes?.trim() || null,
-        idempotencyKey: idempotencyKey?.trim() || null,
-      }),
-    },
+) {
+  return mutateDispatch(
+    dispatchId,
+    'eta',
+    etaBody(estimatedMinutes, notes, idempotencyKey),
+    'PATCH',
   );
-
-  return mapDispatchQueueItem(response);
 }
 
-export async function arriveLockerDispatch(
-  dispatchId: string,
-  notes?: string,
-): Promise<LockerDispatchQueueItem> {
-  const response = await apiRequest<LockerDispatchQueueItemDto>(
-    `/api/operator/dispatches/${encodeURIComponent(dispatchId)}/arrive`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ notes: notes?.trim() || null }),
-    },
-  );
-
-  return mapDispatchQueueItem(response);
+export function arriveLockerDispatch(dispatchId: string, notes?: string) {
+  return mutateDispatch(dispatchId, 'arrive', {
+    notes: notes?.trim() || null,
+  });
 }
 
-export async function completeLockerDispatch(
+export function completeLockerDispatch(
   dispatchId: string,
   resolutionSummary?: string,
-): Promise<LockerDispatchQueueItem> {
-  const response = await apiRequest<LockerDispatchQueueItemDto>(
-    `/api/operator/dispatches/${encodeURIComponent(dispatchId)}/complete`,
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        resolutionSummary: resolutionSummary?.trim() || null,
-      }),
-    },
-  );
-
-  return mapDispatchQueueItem(response);
+) {
+  return mutateDispatch(dispatchId, 'complete', {
+    resolutionSummary: resolutionSummary?.trim() || null,
+  });
 }
 
 export type OperatorOption = {

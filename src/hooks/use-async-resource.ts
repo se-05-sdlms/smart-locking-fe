@@ -38,7 +38,6 @@ export function useAsyncResource<T>(
   const errorRef = useRef(toErrorMessage);
   const depsRef = useRef<readonly unknown[]>([...deps]);
   const latestDepsRef = useRef(deps);
-  const requestEpochRef = useRef(0);
 
   loadRef.current = load;
   errorRef.current = toErrorMessage;
@@ -46,8 +45,6 @@ export function useAsyncResource<T>(
 
   useEffect(() => {
     const controller = new AbortController();
-    const epoch = requestEpochRef.current + 1;
-    requestEpochRef.current = epoch;
     const depsSnapshot = [...deps];
     const depsChanged = !sameDeps(depsRef.current, depsSnapshot);
     depsRef.current = depsSnapshot;
@@ -63,11 +60,11 @@ export function useAsyncResource<T>(
     loadRef
       .current(controller.signal)
       .then((data) => {
-        if (controller.signal.aborted || requestEpochRef.current !== epoch) return;
+        if (controller.signal.aborted) return;
         setEntry({ state: { status: 'success', data }, deps: depsSnapshot });
       })
       .catch((error: unknown) => {
-        if (controller.signal.aborted || requestEpochRef.current !== epoch) return;
+        if (controller.signal.aborted) return;
         setEntry((current) => ({
           state: {
             status: 'error',

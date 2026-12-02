@@ -1,4 +1,3 @@
-import type { HubConnection } from '@microsoft/signalr';
 import type { LockerRealtimeEvent } from '@/services/locker-realtime-events';
 
 import { HubConnectionBuilder } from '@microsoft/signalr';
@@ -17,13 +16,6 @@ export type UseOperationsRealtimeOptions = {
   connectWhenEmpty?: boolean;
 };
 
-type ActiveRealtimeConnection = {
-  connection: HubConnection;
-  connected: boolean;
-  subscribedIds: Set<string>;
-  subscribeCurrent: () => Promise<void>;
-};
-
 export function useOperationsRealtime(
   lockerIds: string[],
   refresh: () => void,
@@ -37,10 +29,10 @@ export function useOperationsRealtime(
   const shouldConnect = Boolean(lockerKey) || connectWhenEmpty;
   const refreshRef = useRef(refresh);
   const onEventRef = useRef(onEvent);
-  const lockerKeyRef = useRef(lockerKey);
-  const activeConnectionRef = useRef<ActiveRealtimeConnection | null>(null);
+  const lockerIdsRef = useRef(normalizedLockerIds);
+  const subscribeRef = useRef<(() => Promise<void>) | null>(null);
 
-  lockerKeyRef.current = lockerKey;
+  lockerIdsRef.current = normalizedLockerIds;
 
   useEffect(() => {
     refreshRef.current = refresh;
@@ -51,9 +43,11 @@ export function useOperationsRealtime(
     if (!shouldConnect) return;
 
     let disposed = false;
+    let connected = false;
     let needsRefreshOnStart = false;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const subscribedIds = new Set<string>();
     const connection = new HubConnectionBuilder()
       .withUrl(getApiUrl('/hubs/operations'), {
         accessTokenFactory: () => readAuthSession()?.accessToken ?? '',
@@ -64,45 +58,38 @@ export function useOperationsRealtime(
       .withAutomaticReconnect([0, 2_000, 10_000, 30_000])
       .build();
 
-    const activeEntry: ActiveRealtimeConnection = {
-      connection,
-      connected: false,
-      subscribedIds: new Set(),
-      subscribeCurrent: async () => {
-        if (disposed || !activeEntry.connected) return;
+    const subscribeCurrent = async () => {
+      if (disposed || !connected) return;
 
-        const targetIds = lockerKeyRef.current
-          ? lockerKeyRef.current.split(',').filter(Boolean)
-          : [];
-        const targetSet = new Set(targetIds);
+      const targetIds = lockerIdsRef.current;
+      const targetSet = new Set(targetIds);
 
-        for (const existingId of activeEntry.subscribedIds) {
-          if (!targetSet.has(existingId)) {
-            activeEntry.subscribedIds.delete(existingId);
-          }
+      for (const existingId of subscribedIds) {
+        if (!targetSet.has(existingId)) {
+          subscribedIds.delete(existingId);
         }
+      }
 
-        const pendingIds = targetIds.filter(
-          (lockerId) => !activeEntry.subscribedIds.has(lockerId),
-        );
+      const pendingIds = targetIds.filter(
+        (lockerId) => !subscribedIds.has(lockerId),
+      );
 
-        if (pendingIds.length === 0) return;
+      if (pendingIds.length === 0) return;
 
-        const results = await Promise.allSettled(
-          pendingIds.map((lockerId) =>
-            connection.invoke('SubscribeLocker', lockerId),
-          ),
-        );
+      const results = await Promise.allSettled(
+        pendingIds.map((lockerId) =>
+          connection.invoke('SubscribeLocker', lockerId),
+        ),
+      );
 
-        results.forEach((result, index) => {
-          if (result.status === 'fulfilled') {
-            activeEntry.subscribedIds.add(pendingIds[index]);
-          }
-        });
-      },
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') {
+          subscribedIds.add(pendingIds[index]);
+        }
+      });
     };
 
-    activeConnectionRef.current = activeEntry;
+    subscribeRef.current = subscribeCurrent;
 
     const queueRefresh = () => {
       if (disposed) return;
@@ -131,17 +118,17 @@ export function useOperationsRealtime(
           return;
         }
 
-        activeEntry.connected = true;
-        activeEntry.subscribedIds.clear();
-        await activeEntry.subscribeCurrent();
+        connected = true;
+        subscribedIds.clear();
+        await subscribeCurrent();
 
         if (needsRefreshOnStart) {
           needsRefreshOnStart = false;
           queueRefresh();
         }
       } catch {
-        activeEntry.connected = false;
-        activeEntry.subscribedIds.clear();
+        connected = false;
+        subscribedIds.clear();
         await connection.stop();
         if (!disposed) {
           needsRefreshOnStart = true;
@@ -161,18 +148,17 @@ export function useOperationsRealtime(
     connection.onreconnected(() => {
       if (disposed) return;
 
-      activeEntry.connected = true;
-      activeEntry.subscribedIds.clear();
-      void activeEntry
-        .subscribeCurrent()
+      connected = true;
+      subscribedIds.clear();
+      void subscribeCurrent()
         .then(queueRefresh)
         .catch(() => undefined);
     });
     connection.onclose(() => {
       if (disposed) return;
 
-      activeEntry.connected = false;
-      activeEntry.subscribedIds.clear();
+      connected = false;
+      subscribedIds.clear();
       needsRefreshOnStart = true;
       scheduleStart();
     });
@@ -180,11 +166,11 @@ export function useOperationsRealtime(
 
     return () => {
       disposed = true;
-      activeEntry.connected = false;
-      activeEntry.subscribedIds.clear();
+      connected = false;
+      subscribedIds.clear();
 
-      if (activeConnectionRef.current === activeEntry) {
-        activeConnectionRef.current = null;
+      if (subscribeRef.current === subscribeCurrent) {
+        subscribeRef.current = null;
       }
 
       if (retryTimer) globalThis.clearTimeout(retryTimer);
@@ -197,10 +183,6 @@ export function useOperationsRealtime(
   useEffect(() => {
     if (!shouldConnect) return;
 
-    const activeEntry = activeConnectionRef.current;
-
-    if (!activeEntry?.connected) return;
-
-    void activeEntry.subscribeCurrent().catch(() => undefined);
+    void subscribeRef.current?.().catch(() => undefined);
   }, [lockerKey, shouldConnect]);
 }

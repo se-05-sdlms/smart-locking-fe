@@ -2,7 +2,6 @@ import type { IncidentDetail, LockerDispatchQueueItem } from '@/types/incident';
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   AlertDialog,
   Button,
   Label,
@@ -11,7 +10,8 @@ import {
   toast,
 } from '@heroui/react';
 import CircleCheck from '@gravity-ui/icons/CircleCheck';
-import CircleExclamation from '@gravity-ui/icons/CircleExclamation';
+
+import { ErrorAlert, formatShortTime } from './incident-detail-drawer';
 
 import { useAuth } from '@/auth/auth-context';
 import { DISPATCH_ETA_PRESETS } from '@/constants/incident';
@@ -21,26 +21,6 @@ import {
   startIncidentSiteVisit,
   updateLockerDispatchEta,
 } from '@/services/incident-service';
-
-const timeFormatter = new Intl.DateTimeFormat('vi-VN', {
-  timeStyle: 'short',
-});
-
-function formatArrivalTime(value: string | null | undefined) {
-  if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : timeFormatter.format(date);
-}
-
-function createIdempotencyKey() {
-  if (
-    typeof globalThis.crypto !== 'undefined' &&
-    typeof globalThis.crypto.randomUUID === 'function'
-  ) {
-    return globalThis.crypto.randomUUID();
-  }
-  return `op-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
 
 export type DispatchDepartureDialogTarget = {
   id: string;
@@ -70,7 +50,7 @@ export function DispatchDepartureDialog({
   );
   const [notes, setNotes] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() =>
-    createIdempotencyKey(),
+    crypto.randomUUID(),
   );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -80,18 +60,18 @@ export function DispatchDepartureDialog({
     if (!isOpen) return;
     setEtaMinutes(dispatch?.estimatedMinutes ?? null);
     setNotes('');
-    setIdempotencyKey(createIdempotencyKey());
+    setIdempotencyKey(crypto.randomUUID());
     setError('');
   }, [isOpen, dispatch?.id, dispatch?.estimatedMinutes, mode]);
 
   const selectEta = (nextMinutes: number | null) => {
     setEtaMinutes(nextMinutes);
-    setIdempotencyKey(createIdempotencyKey());
+    setIdempotencyKey(crypto.randomUUID());
   };
 
   const changeNotes = (nextNotes: string) => {
     setNotes(nextNotes);
-    setIdempotencyKey(createIdempotencyKey());
+    setIdempotencyKey(crypto.randomUUID());
   };
 
   const submit = async () => {
@@ -102,106 +82,57 @@ export function DispatchDepartureDialog({
     setError('');
 
     try {
-      if (mode === 'start_incident') {
-        const updated = await startIncidentSiteVisit(
-          dispatch.id,
-          etaMinutes,
-          notes,
-          idempotencyKey,
-        );
-        const active = updated.activeDispatch;
-        const syncedCount =
-          active?.affectedIncidentCount ?? dispatch.openIncidentCount;
-
-        if (active?.status === 'OnSite') {
-          const arrivedSuffix = active.arrivedAt
-            ? ` tại tủ từ ${formatArrivalTime(active.arrivedAt)}`
-            : ' tại tủ';
-          toast.success(
-            `Đã ghép vào chuyến đang có mặt tại tủ ${updated.lockerCode}`,
-            {
-              description: `${active.operatorName ?? 'Nhân viên vận hành'} đã có mặt${arrivedSuffix} · đồng bộ ${syncedCount} sự cố`,
-              indicator: <CircleCheck aria-hidden="true" className="size-5" />,
-            },
-          );
-        } else if (
-          active?.status === 'EnRoute' &&
-          active.operatorUserId &&
-          user?.id &&
-          active.operatorUserId !== user.id
-        ) {
-          const etaDescription = active.estimatedArrivalAt
-            ? `Dự kiến đến lúc ${formatArrivalTime(active.estimatedArrivalAt)}${
-                active.estimatedMinutes ? ` (${active.estimatedMinutes} phút)` : ''
-              }`
-            : 'Đang đến · chưa có giờ dự kiến';
-          toast.success(
-            `Đã ghép vào chuyến đang đến tủ ${updated.lockerCode}`,
-            {
-              description: `${active.operatorName ?? 'Nhân viên vận hành'} đang đến · ${etaDescription} · đồng bộ ${syncedCount} sự cố`,
-              indicator: <CircleCheck aria-hidden="true" className="size-5" />,
-            },
-          );
-        } else {
-          const etaDescription = active?.estimatedArrivalAt
-            ? `Dự kiến đến lúc ${formatArrivalTime(active.estimatedArrivalAt)}${
-                active.estimatedMinutes ? ` (${active.estimatedMinutes} phút)` : ''
-              }`
-            : 'Đang đến · chưa có giờ dự kiến';
-          toast.success(`Đã cập nhật đang đến tủ ${updated.lockerCode}`, {
-            description: `${etaDescription} · đồng bộ ${syncedCount} sự cố`,
-            indicator: <CircleCheck aria-hidden="true" className="size-5" />,
-          });
-        }
-        onOpenChange(false);
-        onSuccess(updated);
-        return;
-      }
-
       const updated =
-        mode === 'update_eta'
-          ? await updateLockerDispatchEta(
-              dispatch.id,
-              etaMinutes,
-              notes,
-              idempotencyKey,
-            )
-          : await departLockerDispatch(
-              dispatch.id,
-              etaMinutes,
-              notes,
-              idempotencyKey,
-            );
+        mode === 'start_incident'
+          ? await startIncidentSiteVisit(dispatch.id, etaMinutes, notes, idempotencyKey)
+          : mode === 'update_eta'
+            ? await updateLockerDispatchEta(dispatch.id, etaMinutes, notes, idempotencyKey)
+            : await departLockerDispatch(dispatch.id, etaMinutes, notes, idempotencyKey);
 
-      if (updated.status === 'OnSite') {
-        const arrivedSuffix = updated.arrivedAt
-          ? ` tại tủ từ ${formatArrivalTime(updated.arrivedAt)}`
+      const summary = mode === 'start_incident' ? (updated as IncidentDetail).activeDispatch : (updated as LockerDispatchQueueItem);
+      const lockerCode = updated.lockerCode || dispatch.lockerCode;
+      const syncedCount =
+        (mode === 'start_incident'
+          ? (summary as IncidentDetail['activeDispatch'])?.affectedIncidentCount
+          : (updated as LockerDispatchQueueItem).openIncidentCount) || dispatch.openIncidentCount;
+
+      let title: string;
+      let description: string;
+      if (summary?.status === 'OnSite') {
+        const arrivedSuffix = summary.arrivedAt
+          ? ` tại tủ từ ${formatShortTime(summary.arrivedAt)}`
           : ' tại tủ';
-        toast.success(
-          `Chuyến tại tủ ${updated.lockerCode || dispatch.lockerCode} đã có mặt`,
-          {
-            description: `${updated.operatorName ?? 'Nhân viên vận hành'} đã có mặt${arrivedSuffix} · ${updated.openIncidentCount || dispatch.openIncidentCount} sự cố`,
-            indicator: <CircleCheck aria-hidden="true" className="size-5" />,
-          },
-        );
+        title =
+          mode === 'start_incident'
+            ? `Đã ghép vào chuyến đang có mặt tại tủ ${lockerCode}`
+            : `Chuyến tại tủ ${lockerCode} đã có mặt`;
+        description = `${summary.operatorName ?? 'Nhân viên vận hành'} đã có mặt${arrivedSuffix} · ${mode === 'start_incident' ? `đồng bộ ${syncedCount}` : syncedCount} sự cố`;
       } else {
-        const etaDescription = updated.estimatedArrivalAt
-          ? `Dự kiến đến lúc ${formatArrivalTime(updated.estimatedArrivalAt)}${
-              updated.estimatedMinutes ? ` (${updated.estimatedMinutes} phút)` : ''
+        const etaDescription = summary?.estimatedArrivalAt
+          ? `Dự kiến đến lúc ${formatShortTime(summary.estimatedArrivalAt)}${
+              summary.estimatedMinutes ? ` (${summary.estimatedMinutes} phút)` : ''
             }`
           : 'Đang đến · chưa có giờ dự kiến';
-
-        toast.success(
-          mode === 'update_eta'
-            ? `Đã cập nhật thời gian dự kiến đến tủ ${updated.lockerCode || dispatch.lockerCode}`
-            : `Đã cập nhật đang đến tủ ${updated.lockerCode || dispatch.lockerCode}`,
-          {
-            description: `${etaDescription} · đồng bộ ${updated.openIncidentCount || dispatch.openIncidentCount} sự cố`,
-            indicator: <CircleCheck aria-hidden="true" className="size-5" />,
-          },
-        );
+        const joinedOther =
+          mode === 'start_incident' &&
+          summary?.status === 'EnRoute' &&
+          summary.operatorUserId &&
+          user?.id &&
+          summary.operatorUserId !== user.id;
+        title = joinedOther
+          ? `Đã ghép vào chuyến đang đến tủ ${lockerCode}`
+          : mode === 'update_eta'
+            ? `Đã cập nhật thời gian dự kiến đến tủ ${lockerCode}`
+            : `Đã cập nhật đang đến tủ ${lockerCode}`;
+        description = joinedOther
+          ? `${summary.operatorName ?? 'Nhân viên vận hành'} đang đến · ${etaDescription} · đồng bộ ${syncedCount} sự cố`
+          : `${etaDescription} · đồng bộ ${syncedCount} sự cố`;
       }
 
+      toast.success(title, {
+        description,
+        indicator: <CircleCheck aria-hidden="true" className="size-5" />,
+      });
       onOpenChange(false);
       onSuccess(updated);
     } catch (err) {
@@ -301,16 +232,7 @@ export function DispatchDepartureDialog({
                 />
               </TextField>
 
-              {error ? (
-                <Alert role="alert" status="danger">
-                  <Alert.Indicator>
-                    <CircleExclamation aria-hidden="true" className="size-5" />
-                  </Alert.Indicator>
-                  <Alert.Content>
-                    <Alert.Description>{error}</Alert.Description>
-                  </Alert.Content>
-                </Alert>
-              ) : null}
+              {error ? <ErrorAlert message={error} /> : null}
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button
