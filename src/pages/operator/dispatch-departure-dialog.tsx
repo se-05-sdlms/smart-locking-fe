@@ -37,6 +37,11 @@ type DispatchDepartureDialogProps = {
   onSuccess: (updated: LockerDispatchQueueItem | IncidentDetail) => void;
 };
 
+const createIdempotencyKey = () =>
+  typeof globalThis.crypto?.randomUUID === 'function'
+    ? globalThis.crypto.randomUUID()
+    : `op-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
 export function DispatchDepartureDialog({
   isOpen,
   mode,
@@ -50,7 +55,7 @@ export function DispatchDepartureDialog({
   );
   const [notes, setNotes] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() =>
-    crypto.randomUUID(),
+    createIdempotencyKey(),
   );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -60,18 +65,18 @@ export function DispatchDepartureDialog({
     if (!isOpen) return;
     setEtaMinutes(dispatch?.estimatedMinutes ?? null);
     setNotes('');
-    setIdempotencyKey(crypto.randomUUID());
+    setIdempotencyKey(createIdempotencyKey());
     setError('');
   }, [isOpen, dispatch?.id, dispatch?.estimatedMinutes, mode]);
 
   const selectEta = (nextMinutes: number | null) => {
     setEtaMinutes(nextMinutes);
-    setIdempotencyKey(crypto.randomUUID());
+    setIdempotencyKey(createIdempotencyKey());
   };
 
   const changeNotes = (nextNotes: string) => {
     setNotes(nextNotes);
-    setIdempotencyKey(crypto.randomUUID());
+    setIdempotencyKey(createIdempotencyKey());
   };
 
   const submit = async () => {
