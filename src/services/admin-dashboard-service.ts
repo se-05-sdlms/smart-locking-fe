@@ -121,6 +121,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   'SystemPolicy.Created': 'Tạo phiên bản chính sách',
   'SystemPolicy.Updated': 'Sửa bản nháp chính sách',
   'SystemPolicy.Activated': 'Áp dụng chính sách',
+  'Forecast.EarlyPickupRemindersSent': 'Duyệt nhắc cư dân lấy sớm',
+  'Forecast.OperatorNotified': 'Báo Operator xử lý tủ sắp đầy',
 };
 
 /** Unknown action codes never show raw English. */

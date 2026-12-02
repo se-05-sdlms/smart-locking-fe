@@ -79,7 +79,7 @@ function NotificationItem({
               {formatReceivedAt(notification.createdAt)}
             </time>
           </span>
-          <span className="block text-xs text-muted">
+          <span className="block wrap-anywhere text-xs text-muted">
             {notificationDescription(notification)}
           </span>
           {target ? (

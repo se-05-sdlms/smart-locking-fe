@@ -12,6 +12,7 @@ import Persons from '@gravity-ui/icons/Persons';
 import Server from '@gravity-ui/icons/Server';
 import TriangleExclamation from '@gravity-ui/icons/TriangleExclamation';
 import { Link, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
 
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import { ForecastPanel } from '@/components/admin/dashboard/forecast-panel';
@@ -592,11 +593,25 @@ export default function AdminDashboardPage() {
     getAdminDashboardErrorMessage,
     [],
   );
-  const forecast = useAsyncResource(
-    getAdminForecast,
-    getAdminForecastErrorMessage,
-    [],
-  );
+  const {
+    state: forecastState,
+    refresh: refreshForecast,
+    isRefreshing: isRefreshingForecast,
+  } = useAsyncResource(getAdminForecast, getAdminForecastErrorMessage, []);
+
+  useEffect(() => {
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') refreshForecast();
+    };
+    const interval = window.setInterval(refreshIfVisible, 60_000);
+
+    document.addEventListener('visibilitychange', refreshIfVisible);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
+  }, [refreshForecast]);
 
   return (
     <section className="flex w-full flex-col gap-5">
@@ -614,7 +629,7 @@ export default function AdminDashboardPage() {
           variant="secondary"
           onPress={() => {
             refresh();
-            forecast.refresh();
+            refreshForecast();
           }}
         >
           <ArrowRotateRight aria-hidden="true" className="size-4" />
@@ -640,11 +655,17 @@ export default function AdminDashboardPage() {
       ) : null}
 
       <ForecastPanel
-        data={forecast.state.data}
+        data={forecastState.data}
         error={
-          forecast.state.status === 'error' ? forecast.state.message : undefined
+          forecastState.status === 'error' ? forecastState.message : undefined
         }
-        isLoading={forecast.state.status === 'loading'}
+        isLoading={forecastState.status === 'loading'}
+        isRefreshing={isRefreshingForecast}
+        onActionCompleted={() => {
+          refreshForecast();
+          refresh();
+        }}
+        onRetry={refreshForecast}
       />
 
       {state.data ? (

@@ -16,6 +16,7 @@ export type AppNotification = {
   parcelId: string | null;
   incidentId: string | null;
   paymentTransactionId: string | null;
+  lockerId?: string | null;
   isRead: boolean;
   readAt: string | null;
   createdAt: string;
@@ -41,11 +42,16 @@ function extractLockerCode(message: string) {
 }
 
 export function notificationTitle(notification: AppNotification) {
+  if (notification.type === 'CapacityActionAssigned') return notification.title;
+
   return TYPE_TITLES[notification.type] ?? 'Thông báo hệ thống';
 }
 
-/** A Vietnamese one-line description; never shows the raw English message. */
+/** Use the authored text for Vietnamese capacity alerts and localize existing system alerts. */
 export function notificationDescription(notification: AppNotification) {
+  if (notification.type === 'CapacityActionAssigned')
+    return notification.message;
+
   const lockerCode = extractLockerCode(notification.message);
 
   switch (notification.type) {
@@ -78,6 +84,12 @@ export function notificationTarget(
     return `/admin/incidents?incident=${encodeURIComponent(notification.incidentId)}`;
   }
   if (role !== 'operator') return null;
+
+  if (notification.type === 'CapacityActionAssigned') {
+    return notification.lockerId
+      ? `/operator/lockers/${encodeURIComponent(notification.lockerId)}`
+      : null;
+  }
 
   if (notification.incidentId) {
     return `/operator/incidents?incident=${encodeURIComponent(notification.incidentId)}`;
