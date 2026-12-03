@@ -16,6 +16,7 @@ export type AppNotification = {
   parcelId: string | null;
   incidentId: string | null;
   paymentTransactionId: string | null;
+  lockerId?: string | null;
   isRead: boolean;
   readAt: string | null;
   createdAt: string;
@@ -30,6 +31,7 @@ const TYPE_TITLES: Record<string, string> = {
   LockerOffline: 'Tủ mất kết nối',
   ParcelStored: 'Bưu kiện đã được gửi vào tủ',
   DeliveryApprovalRequested: 'Yêu cầu duyệt giao hàng',
+  IncidentEscalated: 'Sự cố đã chuyển cấp',
   OverduePaymentSucceeded: 'Thanh toán phí quá hạn thành công',
   OverduePaymentFailed: 'Thanh toán phí quá hạn thất bại',
 };
@@ -40,11 +42,16 @@ function extractLockerCode(message: string) {
 }
 
 export function notificationTitle(notification: AppNotification) {
+  if (notification.type === 'CapacityActionAssigned') return notification.title;
+
   return TYPE_TITLES[notification.type] ?? 'Thông báo hệ thống';
 }
 
-/** A Vietnamese one-line description; never shows the raw English message. */
+/** Use the authored text for Vietnamese capacity alerts and localize existing system alerts. */
 export function notificationDescription(notification: AppNotification) {
+  if (notification.type === 'CapacityActionAssigned')
+    return notification.message;
+
   const lockerCode = extractLockerCode(notification.message);
 
   switch (notification.type) {
@@ -69,7 +76,20 @@ export function notificationTarget(
   notification: AppNotification,
   role: AppRole,
 ): string | null {
+  if (
+    role === 'admin' &&
+    notification.type === 'IncidentEscalated' &&
+    notification.incidentId
+  ) {
+    return `/admin/incidents?incident=${encodeURIComponent(notification.incidentId)}`;
+  }
   if (role !== 'operator') return null;
+
+  if (notification.type === 'CapacityActionAssigned') {
+    return notification.lockerId
+      ? `/operator/lockers/${encodeURIComponent(notification.lockerId)}`
+      : null;
+  }
 
   if (notification.incidentId) {
     return `/operator/incidents?incident=${encodeURIComponent(notification.incidentId)}`;

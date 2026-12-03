@@ -40,6 +40,7 @@ type EmergencyUnlockDialogProps = {
   isOpen: boolean;
   locker: OperatorLocker;
   compartment: OperatorCompartment | undefined;
+  incidentId?: string | null;
   onOpenChange: (isOpen: boolean) => void;
   /** Called after any request reached the server, so the page can refetch. */
   onAttempted: () => void;
@@ -49,6 +50,7 @@ export function EmergencyUnlockDialog({
   isOpen,
   locker,
   compartment,
+  incidentId,
   onOpenChange,
   onAttempted,
 }: EmergencyUnlockDialogProps) {
@@ -95,6 +97,9 @@ export function EmergencyUnlockDialog({
         locker.id,
         compartment.id,
         reason,
+        null,
+        false,
+        incidentId,
       );
       const display = EMERGENCY_UNLOCK_RESULT_DISPLAY[unlock.result];
 

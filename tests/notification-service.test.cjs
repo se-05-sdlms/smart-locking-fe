@@ -75,6 +75,33 @@ test('deep links only use whitelisted operator routes with an encoded entity id'
   assert.equal(service.notificationTarget(notification({ incidentId: 'i-1' }), 'admin'), null);
 });
 
+test('Admin escalation notifications open their incident using the Admin route', () => {
+  const { service } = harness();
+  const escalation = notification({ type: 'IncidentEscalated', incidentId: 'a/b?c' });
+
+  assert.equal(service.notificationTitle(escalation), 'Sự cố đã chuyển cấp');
+  assert.equal(service.notificationTarget(escalation, 'admin'), '/admin/incidents?incident=a%2Fb%3Fc');
+  assert.equal(service.notificationTarget({ ...escalation, incidentId: null }, 'admin'), null);
+  assert.equal(service.notificationTarget(escalation, 'operator'), '/operator/incidents?incident=a%2Fb%3Fc');
+});
+
+test('Operator capacity alerts render the complete request and open the structured locker target', () => {
+  const { service } = harness();
+  const alert = notification({
+    type: 'CapacityActionAssigned',
+    title: 'Cảnh báo tủ LK-01 sắp đầy',
+    message: 'Tủ LK-01 cần giải phóng 2 ngăn trước 17:00. Ghi chú: kiểm tra ngăn kẹt.',
+    lockerId: 'b125cf5f-13bf-46cc-91a8-68ab62e1b838',
+  });
+  assert.equal(service.notificationTitle(alert), alert.title);
+  assert.equal(service.notificationDescription(alert), alert.message);
+  assert.equal(service.notificationTarget(alert, 'operator'), `/operator/lockers/${alert.lockerId}`);
+  assert.equal(service.notificationTarget(alert, 'admin'), null);
+  const { lockerId, ...legacy } = alert;
+  assert.equal(service.notificationDescription(legacy), alert.message);
+  assert.equal(service.notificationTarget(legacy, 'operator'), null);
+});
+
 test('unread count and local read updates', () => {
   const { service } = harness();
   const list = [notification(), notification({ id: 'n-2' }), notification({ id: 'n-3', isRead: true, readAt: 'x' })];
