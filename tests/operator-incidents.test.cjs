@@ -778,7 +778,10 @@ function mountIncidentsPage({ role = 'LockerOperator', userId = 'op-1', request,
         if (id === '@/constants/incident') return compile(path.join(__dirname, '../src/constants/incident.ts'));
         if (id === '@/services/incident-service') return compile(path.join(__dirname, '../src/services/incident-service.ts'));
         if (id === '@/hooks/use-async-resource') return compile(path.join(__dirname, '../src/hooks/use-async-resource.ts'));
+        if (id === '@/components/ui/page-layout') return compile(path.join(__dirname, '../src/components/ui/page-layout.tsx'));
         if (id === './dispatch-departure-dialog') return compile(path.join(__dirname, '../src/pages/operator/dispatch-departure-dialog.tsx'));
+        if (id === '@/constants/operator-locker') return compile(path.join(__dirname, '../src/constants/operator-locker.ts'));
+        if (id === './incident-locker-status-card') return compile(path.join(__dirname, '../src/pages/operator/incident-locker-status-card.tsx'));
         if (id === './incident-detail-drawer') return compile(path.join(__dirname, '../src/pages/operator/incident-detail-drawer.tsx'));
         throw new Error(`Unexpected import ${id}`);
       },

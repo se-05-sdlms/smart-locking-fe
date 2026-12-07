@@ -8,6 +8,7 @@ import type {
 import type {
   OperatorCompartment,
   OperatorLocker,
+  OperatorLockerDetail,
 } from '@/types/operator-locker';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -43,9 +44,9 @@ import {
   type DispatchDepartureDialogTarget,
 } from './dispatch-departure-dialog';
 import { EmergencyUnlockDialog } from './emergency-unlock-dialog';
+import { IncidentLockerStatusCard } from './incident-locker-status-card';
 
 import {
-  INCIDENT_HANDLING_MODE_LABELS,
   INCIDENT_PRIORITY_DISPLAY,
   INCIDENT_SOURCE_LABELS,
   INCIDENT_STATUS_DISPLAY,
@@ -339,6 +340,47 @@ export function IncidentDetailDrawer({
   } | null>(null);
   const [isLoadingUnlock, setIsLoadingUnlock] = useState(false);
 
+  const [lockerDetail, setLockerDetail] = useState<OperatorLockerDetail | null>(
+    null,
+  );
+  const [lockerStatus, setLockerStatus] = useState<
+    'idle' | 'loading' | 'success' | 'error'
+  >('idle');
+  const [lockerError, setLockerError] = useState('');
+  const [lockerRefreshKey, setLockerRefreshKey] = useState(0);
+
+  const reloadLocker = useCallback(() => {
+    setLockerRefreshKey((prev) => prev + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen || !incident?.lockerId) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    setLockerStatus('loading');
+    setLockerError('');
+    if (lockerDetail && lockerDetail.id !== incident.lockerId) {
+      setLockerDetail(null);
+    }
+
+    void getLockerDetail(incident.lockerId, controller.signal)
+      .then((detail) => {
+        if (controller.signal.aborted) return;
+        setLockerDetail(detail);
+        setLockerStatus('success');
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setLockerStatus('error');
+        setLockerError(getIncidentLoadErrorMessage(error));
+      });
+
+    return () => controller.abort();
+  }, [isOpen, incident?.lockerId, lockerRefreshKey]);
+
   const pending = useRef(false);
 
   useEffect(() => {
@@ -540,6 +582,17 @@ export function IncidentDetailDrawer({
 
   const handleOpenEmergencyUnlock = async () => {
     if (!incident?.lockerCompartmentId || isLoadingUnlock) return;
+    if (lockerDetail && lockerDetail.id === incident.lockerId) {
+      const cachedCompartment = lockerDetail.compartments.find(
+        (c) => c.id === incident.lockerCompartmentId,
+      );
+
+      if (cachedCompartment) {
+        setUnlockTarget({ locker: lockerDetail, compartment: cachedCompartment });
+
+        return;
+      }
+    }
     setIsLoadingUnlock(true);
     setActionError('');
     try {
@@ -883,44 +936,40 @@ export function IncidentDetailDrawer({
                       </Alert>
                     ) : null}
 
-                    {incident.playbook && incident.status !== 'Resolved' ? (
-                      <Card className="border border-border/70 bg-default/30">
-                        <Card.Content className="space-y-2 p-4">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-semibold">
-                              Quy trình xử lý gợi ý ·{' '}
-                              {incident.playbook.categoryLabel}
-                            </span>
-                            <Chip size="sm" variant="soft">
-                              {
-                                INCIDENT_HANDLING_MODE_LABELS[
-                                  incident.playbook.handlingMode
-                                ]
-                              }
-                            </Chip>
-                          </div>
-                          <p className="text-xs text-muted">
-                            {incident.playbook.summary}
-                          </p>
-                          <ol className="space-y-1.5 pt-1 text-xs">
-                            {incident.playbook.steps.map((step) => (
-                              <li key={step.order}>
-                                <span className="font-semibold">
-                                  {step.order}. {step.title}:
-                                </span>{' '}
-                                <span className="text-muted">
-                                  {step.description}
-                                </span>
-                              </li>
-                            ))}
-                          </ol>
-                        </Card.Content>
-                      </Card>
-                    ) : null}
+                    <IncidentLockerStatusCard
+                      errorMessage={lockerError}
+                      incident={incident}
+                      locker={
+                        lockerDetail?.id === incident.lockerId
+                          ? lockerDetail
+                          : null
+                      }
+                      status={lockerStatus}
+                      onRefresh={reloadLocker}
+                    />
 
                     <dl>
                       <DetailRow label="Mã sự cố">
                         {incident.referenceCode}
+                      </DetailRow>
+                      <DetailRow label="Người báo cáo">
+                        {incident.reporterName || 'Chưa có thông tin'}
+                      </DetailRow>
+                      <DetailRow label="Liên hệ người báo">
+                        {incident.reporterPhone &&
+                        incident.reporterPhone !== 'Chưa có thông tin' ? (
+                          <a
+                            className="text-accent underline-offset-2 hover:underline"
+                            href={`tel:${incident.reporterPhone}`}
+                          >
+                            {incident.reporterPhone}
+                          </a>
+                        ) : (
+                          <span>Chưa có thông tin</span>
+                        )}
+                      </DetailRow>
+                      <DetailRow label="Nguồn báo cáo">
+                        {INCIDENT_SOURCE_LABELS[incident.source]}
                       </DetailRow>
                       <DetailRow label="Tủ">
                         {incident.lockerCode} · {incident.lockerAddress}
@@ -940,25 +989,6 @@ export function IncidentDetailDrawer({
                           {incident.returnCode}
                         </DetailRow>
                       ) : null}
-                      <DetailRow label="Nguồn báo cáo">
-                        {INCIDENT_SOURCE_LABELS[incident.source]}
-                      </DetailRow>
-                      <DetailRow label="Người báo cáo">
-                        {incident.reporterName || 'Chưa có thông tin'}
-                      </DetailRow>
-                      <DetailRow label="Liên hệ người báo">
-                        {incident.reporterPhone &&
-                        incident.reporterPhone !== 'Chưa có thông tin' ? (
-                          <a
-                            className="text-accent underline-offset-2 hover:underline"
-                            href={`tel:${incident.reporterPhone}`}
-                          >
-                            {incident.reporterPhone}
-                          </a>
-                        ) : (
-                          <span>Chưa có thông tin</span>
-                        )}
-                      </DetailRow>
                       <DetailRow label="Người phụ trách">
                         {incident.assignedOperatorName ?? 'Chưa phân công'}
                       </DetailRow>
@@ -1326,6 +1356,7 @@ export function IncidentDetailDrawer({
           locker={unlockTarget.locker}
           onAttempted={() => {
             reload();
+            reloadLocker();
             onChanged();
           }}
           onOpenChange={(open) => {
