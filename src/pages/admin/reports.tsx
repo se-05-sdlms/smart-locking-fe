@@ -16,13 +16,13 @@ import {
   Select,
   Skeleton,
   TextField,
-  Typography,
 } from '@heroui/react';
 import ArrowDownToLine from '@gravity-ui/icons/ArrowDownToLine';
 import ArrowRotateRight from '@gravity-ui/icons/ArrowRotateRight';
 import CircleExclamation from '@gravity-ui/icons/CircleExclamation';
 import Funnel from '@gravity-ui/icons/Funnel';
 
+import { PageContainer, PageHeader } from '@/components/ui/page-layout';
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import { listAdminLockers } from '@/services/admin-locker-service';
 import {
@@ -149,23 +149,21 @@ export default function AdminReportsPage() {
   const isDirty = JSON.stringify(draft) !== JSON.stringify(applied);
 
   return (
-    <section className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Typography type="h2">Báo cáo hệ thống</Typography>
-          <p className="text-muted">
-            {scope} · {period}. Mặc định là {DEFAULT_REPORT_DAYS} ngày gần nhất.
-          </p>
-        </div>
-        <Button
-          isDisabled={!canExport}
-          variant="secondary"
-          onPress={() => void exportCsv()}
-        >
-          <ArrowDownToLine aria-hidden="true" className="size-4" />
-          {isExporting ? 'Đang xuất...' : 'Xuất CSV'}
-        </Button>
-      </div>
+    <PageContainer>
+      <PageHeader
+        actions={
+          <Button
+            isDisabled={!canExport}
+            variant="secondary"
+            onPress={() => void exportCsv()}
+          >
+            <ArrowDownToLine aria-hidden="true" className="size-4" />
+            {isExporting ? 'Đang xuất...' : 'Xuất CSV'}
+          </Button>
+        }
+        description={`${scope} · ${period}. Mặc định là ${DEFAULT_REPORT_DAYS} ngày gần nhất.`}
+        title="Báo cáo hệ thống"
+      />
 
       <Card>
         <Card.Header className="flex-row items-center gap-3">
@@ -292,6 +290,6 @@ export default function AdminReportsPage() {
           ))}
         </div>
       ) : null}
-    </section>
+    </PageContainer>
   );
 }

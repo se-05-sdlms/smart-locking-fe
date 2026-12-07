@@ -1,6 +1,7 @@
 import { Card } from '@heroui/react';
 import ShieldCheck from '@gravity-ui/icons/ShieldCheck';
 
+import { PageContainer, PageHeader } from '@/components/ui/page-layout';
 import { useAuth } from '@/auth/auth-context';
 import {
   ChangePasswordCard,
@@ -41,11 +42,15 @@ export default function AdminSettingsPage() {
   const { user } = useAuth();
 
   return (
-    <section className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+    <PageContainer className="max-w-5xl">
+      <PageHeader
+        description="Thông tin tài khoản, đổi mật khẩu và bảo mật phiên đăng nhập."
+        title="Cài đặt tài khoản"
+      />
       {user ? <ProfileCard note={ADMIN_ACCOUNT_NOTE} user={user} /> : null}
       <ChangePasswordCard />
       <SecurityPracticesCard />
       <SessionCard />
-    </section>
+    </PageContainer>
   );
 }

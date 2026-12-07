@@ -30,6 +30,7 @@ import CircleCheck from '@gravity-ui/icons/CircleCheck';
 import CircleExclamation from '@gravity-ui/icons/CircleExclamation';
 import Wrench from '@gravity-ui/icons/Wrench';
 
+import { PageContainer, PageHeader } from '@/components/ui/page-layout';
 import { COMPARTMENT_OPERATIONAL_STATUS_DISPLAY } from '@/constants/operator-locker';
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import {
@@ -479,27 +480,26 @@ export default function OperatorMaintenancePage() {
   }, [linkedId, state.status]);
 
   return (
-    <section className="flex flex-col gap-6">
-      <div>
-        <Typography type="h2">Bảo trì locker</Typography>
-        <p className="text-muted">
-          Tạo, theo dõi và đóng công việc bảo trì trong phạm vi tủ bạn đang phụ
-          trách.
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        actions={
+          <Button
+            isDisabled={state.status === 'loading'}
+            variant="secondary"
+            onPress={refresh}
+          >
+            <ArrowRotateRight aria-hidden="true" className="size-4" />
+            Làm mới
+          </Button>
+        }
+        description="Tạo, theo dõi và đóng công việc bảo trì trong phạm vi tủ bạn đang phụ trách."
+        title="Bảo trì locker"
+      />
 
       <CreateMaintenanceCard onCreated={refresh} />
 
       <div className="flex items-center justify-between">
         <Typography type="h4">Phiếu bảo trì</Typography>
-        <Button
-          isDisabled={state.status === 'loading'}
-          variant="secondary"
-          onPress={refresh}
-        >
-          <ArrowRotateRight aria-hidden="true" className="size-4" />
-          Làm mới
-        </Button>
       </div>
 
       {state.status === 'error' ? (
@@ -616,6 +616,6 @@ export default function OperatorMaintenancePage() {
           onDone={refresh}
         />
       ) : null}
-    </section>
+    </PageContainer>
   );
 }

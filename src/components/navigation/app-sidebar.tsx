@@ -42,7 +42,7 @@ function SidebarNavigationItem({
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
           isCollapsed && 'justify-center px-0',
           isActive
-            ? 'bg-default text-foreground'
+            ? 'bg-accent-soft text-accent-soft-foreground font-semibold'
             : 'text-muted hover:bg-surface-secondary hover:text-foreground',
         )
       }
@@ -85,7 +85,7 @@ export function AppSidebar({
   return (
     <Surface
       className={clsx(
-        'flex min-h-0 shrink-0 flex-col bg-background transition-[width] duration-200 ease-out',
+        'flex min-h-0 shrink-0 flex-col border-r border-border bg-surface transition-[width] duration-200 ease-out',
         isMobile ? 'h-full w-full' : 'h-dvh',
         !isMobile && (isCollapsed ? 'w-[72px]' : 'w-64'),
       )}
@@ -112,7 +112,7 @@ export function AppSidebar({
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <img alt="Boxora" className="size-10 shrink-0" src={boxoraLogo} />
-            <span className="truncate text-lg font-semibold tracking-tight text-neutral-950">
+            <span className="truncate text-lg font-semibold tracking-tight text-foreground">
               Boxora
             </span>
             <Button

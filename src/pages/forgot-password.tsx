@@ -102,12 +102,12 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-orange-50 px-4 py-10 text-neutral-900">
-      <section className="w-full max-w-md rounded-3xl border border-orange-100 bg-white p-6 shadow-lg sm:p-8">
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10 text-foreground">
+      <section className="w-full max-w-[420px] rounded-[26px] border border-border bg-surface p-8 shadow-[var(--shadow-sheet)]">
         <div className="mb-6 flex items-center justify-center gap-3">
-          <img alt="Boxora" className="h-11 w-11" src={boxoraLogo} />
-          <p className="text-xl font-semibold tracking-[.16em] text-orange-600">
-            BOXORA
+          <img alt="Boxora" className="h-10 w-10" src={boxoraLogo} />
+          <p className="text-lg font-semibold tracking-tight text-foreground">
+            Boxora
           </p>
         </div>
         <h1
@@ -125,7 +125,7 @@ export default function ForgotPasswordPage() {
           <Form className="mt-4" onSubmit={submit}>
             {stage === 'email' ? (
               <>
-                <p className="mb-5 text-sm leading-6 text-neutral-600">
+                <p className="mb-5 text-sm leading-6 text-muted">
                   Nhập email tài khoản quản trị viên hoặc nhân viên vận hành để
                   nhận mã OTP đặt lại mật khẩu.
                 </p>
@@ -145,7 +145,7 @@ export default function ForgotPasswordPage() {
               </>
             ) : (
               <>
-                <p className="mb-4 break-words text-sm leading-6 text-neutral-600">
+                <p className="mb-4 break-words text-sm leading-6 text-muted">
                   Email nhận mã: {email}
                 </p>
                 <TextField
@@ -199,15 +199,12 @@ export default function ForgotPasswordPage() {
               </>
             )}
             {notice && (
-              <p
-                className="mt-4 text-sm leading-6 text-neutral-600"
-                role="status"
-              >
+              <p className="mt-4 text-sm leading-6 text-muted" role="status">
                 {notice}
               </p>
             )}
             {error && (
-              <p className="mt-4 text-sm leading-6 text-red-600" role="alert">
+              <p className="mt-4 text-sm leading-6 text-danger" role="alert">
                 {error}
               </p>
             )}
@@ -247,7 +244,7 @@ export default function ForgotPasswordPage() {
         )}
         <Link
           replace
-          className="mt-6 inline-flex min-h-11 items-center rounded text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-600"
+          className="mt-6 inline-flex min-h-11 items-center rounded text-sm text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
           to="/login"
         >
           Về trang đăng nhập

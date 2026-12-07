@@ -89,24 +89,45 @@ export function DispatchDepartureDialog({
     try {
       const updated =
         mode === 'start_incident'
-          ? await startIncidentSiteVisit(dispatch.id, etaMinutes, notes, idempotencyKey)
+          ? await startIncidentSiteVisit(
+              dispatch.id,
+              etaMinutes,
+              notes,
+              idempotencyKey,
+            )
           : mode === 'update_eta'
-            ? await updateLockerDispatchEta(dispatch.id, etaMinutes, notes, idempotencyKey)
-            : await departLockerDispatch(dispatch.id, etaMinutes, notes, idempotencyKey);
+            ? await updateLockerDispatchEta(
+                dispatch.id,
+                etaMinutes,
+                notes,
+                idempotencyKey,
+              )
+            : await departLockerDispatch(
+                dispatch.id,
+                etaMinutes,
+                notes,
+                idempotencyKey,
+              );
 
-      const summary = mode === 'start_incident' ? (updated as IncidentDetail).activeDispatch : (updated as LockerDispatchQueueItem);
+      const summary =
+        mode === 'start_incident'
+          ? (updated as IncidentDetail).activeDispatch
+          : (updated as LockerDispatchQueueItem);
       const lockerCode = updated.lockerCode || dispatch.lockerCode;
       const syncedCount =
         (mode === 'start_incident'
           ? (summary as IncidentDetail['activeDispatch'])?.affectedIncidentCount
-          : (updated as LockerDispatchQueueItem).openIncidentCount) || dispatch.openIncidentCount;
+          : (updated as LockerDispatchQueueItem).openIncidentCount) ||
+        dispatch.openIncidentCount;
 
       let title: string;
       let description: string;
+
       if (summary?.status === 'OnSite') {
         const arrivedSuffix = summary.arrivedAt
           ? ` tại tủ từ ${formatShortTime(summary.arrivedAt)}`
           : ' tại tủ';
+
         title =
           mode === 'start_incident'
             ? `Đã ghép vào chuyến đang có mặt tại tủ ${lockerCode}`
@@ -115,7 +136,9 @@ export function DispatchDepartureDialog({
       } else {
         const etaDescription = summary?.estimatedArrivalAt
           ? `Dự kiến đến lúc ${formatShortTime(summary.estimatedArrivalAt)}${
-              summary.estimatedMinutes ? ` (${summary.estimatedMinutes} phút)` : ''
+              summary.estimatedMinutes
+                ? ` (${summary.estimatedMinutes} phút)`
+                : ''
             }`
           : 'Đang đến · chưa có giờ dự kiến';
         const joinedOther =
@@ -124,6 +147,7 @@ export function DispatchDepartureDialog({
           summary.operatorUserId &&
           user?.id &&
           summary.operatorUserId !== user.id;
+
         title = joinedOther
           ? `Đã ghép vào chuyến đang đến tủ ${lockerCode}`
           : mode === 'update_eta'
@@ -171,23 +195,22 @@ export function DispatchDepartureDialog({
                 {mode === 'update_eta' ? (
                   <>
                     Cập nhật thời gian dự kiến có mặt tại tủ cho{' '}
-                    <strong>{dispatch?.openIncidentCount ?? 0}</strong> sự cố đang
-                    mở được ghép chuyến.
+                    <strong>{dispatch?.openIncidentCount ?? 0}</strong> sự cố
+                    đang mở được ghép chuyến.
                   </>
                 ) : mode === 'start_incident' ? (
                   <>
                     Xác nhận bạn đang di chuyển đến tủ{' '}
                     <strong>{dispatch?.lockerCode ?? ''}</strong>. Hệ thống sẽ
-                    gắn chuyến, cập nhật trạng thái &quot;Nhân viên vận hành đang
-                    đến tủ&quot; và thông báo cho cư dân.
+                    gắn chuyến, cập nhật trạng thái &quot;Nhân viên vận hành
+                    đang đến tủ&quot; và thông báo cho cư dân.
                   </>
                 ) : (
                   <>
-                    Toàn bộ{' '}
-                    <strong>{dispatch?.openIncidentCount ?? 0}</strong> sự cố
-                    đang mở tại tủ này sẽ được đồng bộ trạng thái &quot;Nhân
-                    viên vận hành đang đến tủ&quot; và gửi thông báo tới người
-                    báo cáo.
+                    Toàn bộ <strong>{dispatch?.openIncidentCount ?? 0}</strong>{' '}
+                    sự cố đang mở tại tủ này sẽ được đồng bộ trạng thái
+                    &quot;Nhân viên vận hành đang đến tủ&quot; và gửi thông báo
+                    tới người báo cáo.
                   </>
                 )}
               </p>

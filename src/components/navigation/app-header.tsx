@@ -67,24 +67,24 @@ export function AppHeader({
   }).format(now);
 
   return (
-    <Surface className="flex h-20 min-w-0 shrink-0 items-center justify-between gap-2 bg-background px-4 sm:px-6 lg:px-8">
+    <Surface className="flex h-16 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/85 px-4 backdrop-blur-md sm:px-6 lg:px-8">
       {menuTrigger}
       <div className="min-w-0 flex-1 overflow-hidden">
         {isOperatorDashboard ? (
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold tracking-tight text-neutral-950">
-              Xin chào, Operator 👋
+            <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">
+              Xin chào, Operator
             </h1>
-            <p className="truncate text-sm text-muted">
+            <p className="truncate text-xs text-muted">
               Tổng quan tình trạng các tủ bạn đang quản lý hôm nay.
             </p>
           </div>
         ) : isOperatorSettings ? (
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold tracking-tight text-neutral-950">
+            <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">
               Cài đặt
             </h1>
-            <p className="truncate text-sm text-muted">
+            <p className="truncate text-xs text-muted">
               Thông tin tài khoản Operator
             </p>
           </div>
@@ -112,7 +112,7 @@ export function AppHeader({
             ) : null}
           </Breadcrumbs>
         ) : (
-          <h1 className="text-xl font-semibold tracking-tight text-neutral-950">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
             {headerTitle}
           </h1>
         )}

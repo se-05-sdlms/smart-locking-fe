@@ -9,7 +9,6 @@ import {
   Alert,
   AlertDialog,
   Button,
-  Card,
   FieldError,
   Label,
   ListBox,
@@ -29,6 +28,12 @@ import CircleInfo from '@gravity-ui/icons/CircleInfo';
 import Magnifier from '@gravity-ui/icons/Magnifier';
 import Xmark from '@gravity-ui/icons/Xmark';
 
+import {
+  DataSurface,
+  FilterBar,
+  PageContainer,
+  PageHeader,
+} from '@/components/ui/page-layout';
 import { LockerSupportModal } from '@/components/admin/support/locker-support-modal';
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import {
@@ -332,11 +337,25 @@ export default function AdminOperatorAssignmentsPage() {
   };
 
   return (
-    <section className="flex w-full flex-col gap-5">
+    <PageContainer>
+      <PageHeader
+        actions={
+          <Button
+            isDisabled={state.status === 'loading'}
+            variant="secondary"
+            onPress={refresh}
+          >
+            <ArrowRotateRight aria-hidden="true" className="size-4" />
+            Làm mới
+          </Button>
+        }
+        description="Mỗi tủ chỉ có một Operator đang phụ trách."
+        title="Phân công Operator theo tủ"
+      />
       {coverageState.status === 'error' ? (
         <p className="text-sm text-warning">{coverageState.message}</p>
       ) : null}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      <FilterBar>
         <SearchField
           fullWidth
           aria-label="Tìm theo mã tủ, địa chỉ hoặc Operator"
@@ -382,30 +401,13 @@ export default function AdminOperatorAssignmentsPage() {
             </ListBox>
           </Select.Popover>
         </Select>
-        <Button
-          className="lg:ml-auto"
-          isDisabled={state.status === 'loading'}
-          variant="secondary"
-          onPress={refresh}
-        >
-          <ArrowRotateRight aria-hidden="true" className="size-4" />
-          Làm mới
-        </Button>
-      </div>
+      </FilterBar>
 
       {state.status === 'error' && board ? (
         <ErrorAlert message={state.message} />
       ) : null}
 
-      <Card>
-        <Card.Header className="flex-row items-center justify-between">
-          <Card.Title>Phân công theo tủ</Card.Title>
-          <span className="text-sm text-muted">
-            Mỗi tủ chỉ có một Operator đang phụ trách.
-          </span>
-        </Card.Header>
-        <Card.Content className="px-0 pb-0">{renderTable()}</Card.Content>
-      </Card>
+      <DataSurface>{renderTable()}</DataSurface>
 
       <AlertDialog>
         <AlertDialog.Backdrop
@@ -532,6 +534,6 @@ export default function AdminOperatorAssignmentsPage() {
           }}
         />
       ) : null}
-    </section>
+    </PageContainer>
   );
 }

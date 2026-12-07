@@ -43,6 +43,12 @@ import {
   WorkflowStageChip,
 } from './incident-detail-drawer';
 
+import {
+  DataSurface,
+  PageContainer,
+  PageHeader,
+  StatTile,
+} from '@/components/ui/page-layout';
 import { useAuth } from '@/auth/auth-context';
 import {
   INCIDENT_OPEN_STATUS_FILTER_OPTIONS,
@@ -101,7 +107,7 @@ type DepartureModalState = {
 } | null;
 
 const INCIDENT_TAB_CLASS =
-  '!h-auto min-h-8 !w-auto max-w-full flex-1 basis-[calc(50%-0.25rem)] justify-center px-3 py-1.5 text-center leading-snug whitespace-normal text-[#52525B] hover:text-[#18181B] hover:opacity-100 data-[hovered=true]:text-[#18181B] data-[hovered=true]:opacity-100 focus-visible:text-[#18181B] focus-visible:opacity-100 focus-visible:ring-[#0068CC] data-[focus-visible=true]:text-[#18181B] data-[focus-visible=true]:opacity-100 data-[focus-visible=true]:ring-[#0068CC] data-[selected=true]:text-segment-foreground sm:flex-initial sm:basis-auto sm:whitespace-nowrap';
+  '!h-auto min-h-8 !w-auto max-w-full flex-1 basis-[calc(50%-0.25rem)] justify-center px-3 py-1.5 text-center leading-snug whitespace-normal text-muted hover:text-foreground hover:opacity-100 data-[hovered=true]:text-foreground data-[hovered=true]:opacity-100 focus-visible:text-foreground focus-visible:opacity-100 focus-visible:ring-accent data-[focus-visible=true]:text-foreground data-[focus-visible=true]:opacity-100 data-[focus-visible=true]:ring-accent data-[selected=true]:text-segment-foreground sm:flex-initial sm:basis-auto sm:whitespace-nowrap';
 
 export default function OperatorIncidentsPage() {
   const { user } = useAuth();
@@ -133,7 +139,9 @@ export default function OperatorIncidentsPage() {
     useState<DepartureModalState>(null);
   const [modalText, setModalText] = useState('');
   const [assignCandidateId, setAssignCandidateId] = useState('');
-  const [assignCandidates, setAssignCandidates] = useState<OperatorOption[]>([]);
+  const [assignCandidates, setAssignCandidates] = useState<OperatorOption[]>(
+    [],
+  );
   const [candidatesLoading, setCandidatesLoading] = useState(false);
   const [modalError, setModalError] = useState('');
   const [modalBusy, setModalBusy] = useState(false);
@@ -158,9 +166,11 @@ export default function OperatorIncidentsPage() {
   useEffect(() => {
     if (!isAdmin) return;
     const controller = new AbortController();
+
     void listActiveOperators(controller.signal)
       .then(setOperators)
       .catch(() => undefined);
+
     return () => controller.abort();
   }, [isAdmin]);
 
@@ -234,6 +244,7 @@ export default function OperatorIncidentsPage() {
     (event?: IncidentChangedEvent) => {
       if (event?.kind === 'acknowledged' && event.incident) {
         const acknowledged = event.incident;
+
         if (!isAdmin) {
           if (keyword.trim() && !matchesKeyword(acknowledged, keyword)) {
             setKeyword('');
@@ -331,7 +342,9 @@ export default function OperatorIncidentsPage() {
             setAssignCandidateId(items[0].id);
           }
         })
-        .catch(() => setModalError('Không thể tải danh sách nhân viên phụ trách tủ.'))
+        .catch(() =>
+          setModalError('Không thể tải danh sách nhân viên phụ trách tủ.'),
+        )
         .finally(() => setCandidatesLoading(false));
     }
   };
@@ -341,6 +354,7 @@ export default function OperatorIncidentsPage() {
 
     if (dispatchModal.kind === 'assign' && !assignCandidateId) {
       setModalError('Vui lòng chọn nhân viên phụ trách tủ.');
+
       return;
     }
 
@@ -405,7 +419,12 @@ export default function OperatorIncidentsPage() {
     }
 
     if (dispatchState.status === 'error' && !dispatchState.data) {
-      return <ErrorAlert message={dispatchState.message} onRetry={reloadDispatches} />;
+      return (
+        <ErrorAlert
+          message={dispatchState.message}
+          onRetry={reloadDispatches}
+        />
+      );
     }
 
     if (!dispatches.length) {
@@ -415,9 +434,13 @@ export default function OperatorIncidentsPage() {
             <CircleInfo aria-hidden="true" className="size-5" />
           </Alert.Indicator>
           <Alert.Content>
-            <Alert.Title>Không có tủ nào đang chờ xử lý tại hiện trường</Alert.Title>
+            <Alert.Title>
+              Không có tủ nào đang chờ xử lý tại hiện trường
+            </Alert.Title>
             <Alert.Description>
-              Các sự cố cần tới tủ (không mở được ngăn, lỗi tủ, mở khóa từ xa thất bại) sẽ tự động được gom theo tủ vào hàng đợi này theo thứ tự khẩn cấp &amp; hạn SLA.
+              Các sự cố cần tới tủ (không mở được ngăn, lỗi tủ, mở khóa từ xa
+              thất bại) sẽ tự động được gom theo tủ vào hàng đợi này theo thứ tự
+              khẩn cấp &amp; hạn SLA.
             </Alert.Description>
           </Alert.Content>
         </Alert>
@@ -432,209 +455,214 @@ export default function OperatorIncidentsPage() {
               item.status === 'Investigating' &&
               item.workflowStage !== 'WaitingMaintenance',
           );
+
           return (
-          <Card
-            key={dispatch.id}
-            className={`min-w-0 ${
-              dispatch.isOverdue
-                ? 'border border-danger/50'
-                : dispatch.status === 'EnRoute' || dispatch.status === 'OnSite'
-                  ? 'border border-accent/40'
-                  : ''
-            }`}
-          >
-            <Card.Content className="space-y-4 p-5">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-muted">
-                      #{index + 1}
-                    </span>
-                    <span className="text-base font-bold">
-                      {dispatch.lockerCode}
-                    </span>
-                    <Chip
-                      color={dispatch.isLockerOnline ? 'success' : 'danger'}
-                      size="sm"
-                      variant="soft"
-                    >
-                      {dispatch.isLockerOnline ? 'Online' : 'Offline'}
-                    </Chip>
-                    <PriorityChip priority={dispatch.highestPriority} />
-                    {dispatch.isOverdue ? (
-                      <Chip color="danger" size="sm" variant="soft">
-                        Quá hạn SLA
-                      </Chip>
-                    ) : null}
-                  </div>
-                  <p className="text-xs text-muted">{dispatch.lockerAddress}</p>
-                </div>
-                <DispatchStatusChip status={dispatch.status} />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-default/40 px-3 py-2 text-xs">
-                <span>
-                  <strong>{dispatch.openIncidentCount}</strong> sự cố đang mở ·{' '}
-                  <strong>{dispatch.affectedResidentCount}</strong> người chờ
-                </span>
-                <span>
-                  Hạn SLA gần nhất:{' '}
-                  <strong className={dispatch.isOverdue ? 'text-danger' : ''}>
-                    {formatIncidentDateTime(dispatch.earliestDueAt)}
-                  </strong>
-                </span>
-              </div>
-
-              {dispatch.status === 'EnRoute' ? (
-                <p className="text-sm text-accent">
-                  {dispatch.operatorName ?? 'Nhân viên'} đang di chuyển
-                  {dispatch.estimatedArrivalAt ? (
-                    <>
-                      {' '}
-                      · Dự kiến đến lúc{' '}
-                      <strong>
-                        {formatShortTime(dispatch.estimatedArrivalAt)}
-                      </strong>
-                      {dispatch.estimatedMinutes
-                        ? ` (${dispatch.estimatedMinutes} phút)`
-                        : ''}
-                    </>
-                  ) : (
-                    ' · chưa có giờ dự kiến'
-                  )}
-                  .
-                </p>
-              ) : dispatch.status === 'OnSite' ? (
-                <p className="text-sm text-warning">
-                  {dispatch.operatorName ?? 'Nhân viên'} đã có mặt tại tủ từ{' '}
-                  <strong>{formatShortTime(dispatch.arrivedAt)}</strong>.
-                </p>
-              ) : dispatch.operatorName ? (
-                <p className="text-xs text-muted">
-                  Phụ trách dự kiến: {dispatch.operatorName}
-                </p>
-              ) : null}
-
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-muted">
-                  Danh sách sự cố tại tủ này
-                </p>
-                <ul className="divide-y divide-border rounded-xl border border-border">
-                  {dispatch.incidents.map((item) => (
-                    <li key={item.id}>
-                      <button
-                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition hover:bg-default/50"
-                        type="button"
-                        onClick={() => openIncidentById(item.id)}
+            <Card
+              key={dispatch.id}
+              className={`min-w-0 ${
+                dispatch.isOverdue
+                  ? 'border border-danger/50'
+                  : dispatch.status === 'EnRoute' ||
+                      dispatch.status === 'OnSite'
+                    ? 'border border-accent/40'
+                    : ''
+              }`}
+            >
+              <Card.Content className="space-y-4 p-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-muted">
+                        #{index + 1}
+                      </span>
+                      <span className="text-base font-bold">
+                        {dispatch.lockerCode}
+                      </span>
+                      <Chip
+                        color={dispatch.isLockerOnline ? 'success' : 'danger'}
+                        size="sm"
+                        variant="soft"
                       >
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium">
-                            <span className="mr-1.5 text-xs text-muted">
-                              {item.referenceCode}
-                            </span>
-                            {item.title}
-                          </p>
-                          <p className="text-xs text-muted">
-                            {formatIncidentType(item.type)}
-                            {item.compartmentCode
-                              ? ` · Ngăn ${item.compartmentCode}`
-                              : ''}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <WorkflowStageChip stage={item.workflowStage} />
-                          <ChevronRight
-                            aria-hidden="true"
-                            className="size-4 text-muted"
-                          />
-                        </div>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+                        {dispatch.isLockerOnline ? 'Online' : 'Offline'}
+                      </Chip>
+                      <PriorityChip priority={dispatch.highestPriority} />
+                      {dispatch.isOverdue ? (
+                        <Chip color="danger" size="sm" variant="soft">
+                          Quá hạn SLA
+                        </Chip>
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-muted">
+                      {dispatch.lockerAddress}
+                    </p>
+                  </div>
+                  <DispatchStatusChip status={dispatch.status} />
+                </div>
 
-              <div className="flex flex-wrap gap-2 pt-1">
-                {dispatch.status === 'Queued' && isAdmin ? (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onPress={() => openModal({ kind: 'assign', dispatch })}
-                  >
-                    {dispatch.operatorUserId ? 'Đổi người đi' : 'Giao chuyến'}
-                  </Button>
-                ) : null}
-
-                {dispatch.status === 'Queued' &&
-                !isAdmin &&
-                (!dispatch.operatorUserId ||
-                  dispatch.operatorUserId === user?.id) ? (
-                  hasDispatchableIncident ? (
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      onPress={() =>
-                        setDepartureModal({ mode: 'depart', dispatch })
-                      }
-                    >
-                      Bắt đầu đến tủ
-                    </Button>
-                  ) : (
-                    <span className="text-xs text-muted">
-                      {dispatch.incidents.some(
-                        (item) => item.status === 'Open',
-                      )
-                        ? 'Cần tiếp nhận ít nhất 1 sự cố trong chuyến trước khi bắt đầu đến tủ.'
-                        : 'Chuyến chưa có sự cố đủ điều kiện xuất phát.'}
-                    </span>
-                  )
-                ) : null}
-
-                {dispatch.status === 'Queued' &&
-                !isAdmin &&
-                dispatch.operatorUserId &&
-                dispatch.operatorUserId !== user?.id ? (
-                  <span className="text-xs text-muted">
-                    Đang giao cho {dispatch.operatorName ?? 'nhân viên khác'}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-default/40 px-3 py-2 text-xs">
+                  <span>
+                    <strong>{dispatch.openIncidentCount}</strong> sự cố đang mở
+                    · <strong>{dispatch.affectedResidentCount}</strong> người
+                    chờ
                   </span>
+                  <span>
+                    Hạn SLA gần nhất:{' '}
+                    <strong className={dispatch.isOverdue ? 'text-danger' : ''}>
+                      {formatIncidentDateTime(dispatch.earliestDueAt)}
+                    </strong>
+                  </span>
+                </div>
+
+                {dispatch.status === 'EnRoute' ? (
+                  <p className="text-sm text-accent">
+                    {dispatch.operatorName ?? 'Nhân viên'} đang di chuyển
+                    {dispatch.estimatedArrivalAt ? (
+                      <>
+                        {' '}
+                        · Dự kiến đến lúc{' '}
+                        <strong>
+                          {formatShortTime(dispatch.estimatedArrivalAt)}
+                        </strong>
+                        {dispatch.estimatedMinutes
+                          ? ` (${dispatch.estimatedMinutes} phút)`
+                          : ''}
+                      </>
+                    ) : (
+                      ' · chưa có giờ dự kiến'
+                    )}
+                    .
+                  </p>
+                ) : dispatch.status === 'OnSite' ? (
+                  <p className="text-sm text-warning">
+                    {dispatch.operatorName ?? 'Nhân viên'} đã có mặt tại tủ từ{' '}
+                    <strong>{formatShortTime(dispatch.arrivedAt)}</strong>.
+                  </p>
+                ) : dispatch.operatorName ? (
+                  <p className="text-xs text-muted">
+                    Phụ trách dự kiến: {dispatch.operatorName}
+                  </p>
                 ) : null}
 
-                {dispatch.status === 'EnRoute' &&
-                !isAdmin &&
-                dispatch.operatorUserId === user?.id ? (
-                  <>
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-muted">
+                    Danh sách sự cố tại tủ này
+                  </p>
+                  <ul className="divide-y divide-border rounded-xl border border-border">
+                    {dispatch.incidents.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition hover:bg-default/50"
+                          type="button"
+                          onClick={() => openIncidentById(item.id)}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-medium">
+                              <span className="mr-1.5 text-xs text-muted">
+                                {item.referenceCode}
+                              </span>
+                              {item.title}
+                            </p>
+                            <p className="text-xs text-muted">
+                              {formatIncidentType(item.type)}
+                              {item.compartmentCode
+                                ? ` · Ngăn ${item.compartmentCode}`
+                                : ''}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <WorkflowStageChip stage={item.workflowStage} />
+                            <ChevronRight
+                              aria-hidden="true"
+                              className="size-4 text-muted"
+                            />
+                          </div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {dispatch.status === 'Queued' && isAdmin ? (
                     <Button
                       size="sm"
                       variant="primary"
-                      onPress={() => openModal({ kind: 'arrive', dispatch })}
+                      onPress={() => openModal({ kind: 'assign', dispatch })}
                     >
-                      Xác nhận đã tới tủ
+                      {dispatch.operatorUserId ? 'Đổi người đi' : 'Giao chuyến'}
                     </Button>
+                  ) : null}
+
+                  {dispatch.status === 'Queued' &&
+                  !isAdmin &&
+                  (!dispatch.operatorUserId ||
+                    dispatch.operatorUserId === user?.id) ? (
+                    hasDispatchableIncident ? (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onPress={() =>
+                          setDepartureModal({ mode: 'depart', dispatch })
+                        }
+                      >
+                        Bắt đầu đến tủ
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-muted">
+                        {dispatch.incidents.some(
+                          (item) => item.status === 'Open',
+                        )
+                          ? 'Cần tiếp nhận ít nhất 1 sự cố trong chuyến trước khi bắt đầu đến tủ.'
+                          : 'Chuyến chưa có sự cố đủ điều kiện xuất phát.'}
+                      </span>
+                    )
+                  ) : null}
+
+                  {dispatch.status === 'Queued' &&
+                  !isAdmin &&
+                  dispatch.operatorUserId &&
+                  dispatch.operatorUserId !== user?.id ? (
+                    <span className="text-xs text-muted">
+                      Đang giao cho {dispatch.operatorName ?? 'nhân viên khác'}
+                    </span>
+                  ) : null}
+
+                  {dispatch.status === 'EnRoute' &&
+                  !isAdmin &&
+                  dispatch.operatorUserId === user?.id ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onPress={() => openModal({ kind: 'arrive', dispatch })}
+                      >
+                        Xác nhận đã tới tủ
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onPress={() =>
+                          setDepartureModal({ mode: 'update_eta', dispatch })
+                        }
+                      >
+                        Cập nhật ETA
+                      </Button>
+                    </>
+                  ) : null}
+
+                  {dispatch.status === 'OnSite' &&
+                  (isAdmin || dispatch.operatorUserId === user?.id) ? (
                     <Button
                       size="sm"
-                      variant="secondary"
-                      onPress={() =>
-                        setDepartureModal({ mode: 'update_eta', dispatch })
-                      }
+                      variant="primary"
+                      onPress={() => openModal({ kind: 'complete', dispatch })}
                     >
-                      Cập nhật ETA
+                      Hoàn tất chuyến xử lý
                     </Button>
-                  </>
-                ) : null}
-
-                {dispatch.status === 'OnSite' &&
-                (isAdmin || dispatch.operatorUserId === user?.id) ? (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onPress={() => openModal({ kind: 'complete', dispatch })}
-                  >
-                    Hoàn tất chuyến xử lý
-                  </Button>
-                ) : null}
-              </div>
-            </Card.Content>
-          </Card>
+                  ) : null}
+                </div>
+              </Card.Content>
+            </Card>
           );
         })}
       </div>
@@ -657,7 +685,12 @@ export default function OperatorIncidentsPage() {
     }
 
     if (incidentsState.status === 'error' && !incidentsState.data) {
-      return <ErrorAlert message={incidentsState.message} onRetry={reloadIncidents} />;
+      return (
+        <ErrorAlert
+          message={incidentsState.message}
+          onRetry={reloadIncidents}
+        />
+      );
     }
 
     if (!visibleIncidents.length) {
@@ -683,136 +716,144 @@ export default function OperatorIncidentsPage() {
     }
 
     return (
-      <Table className="w-full min-w-0 max-w-full">
-        <Table.ScrollContainer>
-          <Table.Content aria-label="Danh sách sự cố">
-            <Table.Header>
-              <Table.Column isRowHeader id="title">
-                Mã / Sự cố
-              </Table.Column>
-              <Table.Column id="type">Loại &amp; Ưu tiên</Table.Column>
-              <Table.Column id="locker">Tủ</Table.Column>
-              <Table.Column id="stage">Tiến độ xử lý</Table.Column>
-              <Table.Column id="assignee">Người phụ trách</Table.Column>
-              <Table.Column id="sla">Hạn SLA</Table.Column>
-              <Table.Column id="status">Trạng thái</Table.Column>
-              <Table.Column id="action">Thao tác</Table.Column>
-            </Table.Header>
-            <Table.Body>
-              {visibleIncidents.map((incident) => (
-                <Table.Row key={incident.id} id={incident.id}>
-                  <Table.Cell>
-                    <div className="max-w-72 space-y-0.5">
-                      <span className="block text-xs font-medium text-muted">
-                        {incident.referenceCode} ·{' '}
-                        {INCIDENT_SOURCE_LABELS[incident.source]}
-                      </span>
-                      <span className="block text-wrap font-semibold">
-                        {incident.title}
-                      </span>
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="flex flex-col items-start gap-1">
-                      <span className="text-sm">
-                        {formatIncidentType(incident.type)}
-                      </span>
-                      <PriorityChip priority={incident.priority} />
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>{incident.lockerCode}</Table.Cell>
-                  <Table.Cell>
-                    <div className="flex flex-col items-start gap-1">
-                      <WorkflowStageChip stage={incident.workflowStage} />
-                      {incident.activeDispatch?.status === 'EnRoute' &&
-                      incident.activeDispatch.estimatedArrivalAt ? (
-                        <span className="text-xs text-accent">
-                          Dự kiến{' '}
-                          {formatShortTime(
-                            incident.activeDispatch.estimatedArrivalAt,
-                          )}
+      <DataSurface>
+        <Table className="w-full min-w-0 max-w-full">
+          <Table.ScrollContainer>
+            <Table.Content aria-label="Danh sách sự cố">
+              <Table.Header>
+                <Table.Column isRowHeader id="title">
+                  Mã / Sự cố
+                </Table.Column>
+                <Table.Column id="type">Loại &amp; Ưu tiên</Table.Column>
+                <Table.Column id="locker">Tủ</Table.Column>
+                <Table.Column id="stage">Tiến độ xử lý</Table.Column>
+                <Table.Column id="assignee">Người phụ trách</Table.Column>
+                <Table.Column id="sla">Hạn SLA</Table.Column>
+                <Table.Column id="status">Trạng thái</Table.Column>
+                <Table.Column id="action">Thao tác</Table.Column>
+              </Table.Header>
+              <Table.Body>
+                {visibleIncidents.map((incident) => (
+                  <Table.Row key={incident.id} id={incident.id}>
+                    <Table.Cell>
+                      <div className="max-w-72 space-y-0.5">
+                        <span className="block text-xs font-medium text-muted">
+                          {incident.referenceCode} ·{' '}
+                          {INCIDENT_SOURCE_LABELS[incident.source]}
                         </span>
-                      ) : null}
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    {incident.assignedOperatorName ?? 'Chưa có'}
-                  </Table.Cell>
-                  <Table.Cell>
-                    <span
-                      className={
-                        incident.isOverdue
-                          ? 'text-xs font-semibold text-danger'
-                          : 'text-xs text-muted'
-                      }
-                    >
-                      {formatIncidentDateTime(incident.dueAt)}
-                      {incident.isOverdue ? ' · Quá hạn' : ''}
-                    </span>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <IncidentStatusChip status={incident.status} />
-                  </Table.Cell>
-                  <Table.Cell>
-                    <Button
-                      aria-label={`Chi tiết sự cố ${incident.referenceCode}`}
-                      size="sm"
-                      variant="ghost"
-                      onPress={() => openIncidentById(incident.id)}
-                    >
-                      Chi tiết
-                      <ChevronRight aria-hidden="true" className="size-4" />
-                    </Button>
-                  </Table.Cell>
-                </Table.Row>
-              ))}
-            </Table.Body>
-          </Table.Content>
-        </Table.ScrollContainer>
-      </Table>
+                        <span className="block text-wrap font-semibold">
+                          {incident.title}
+                        </span>
+                      </div>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <div className="flex flex-col items-start gap-1">
+                        <span className="text-sm">
+                          {formatIncidentType(incident.type)}
+                        </span>
+                        <PriorityChip priority={incident.priority} />
+                      </div>
+                    </Table.Cell>
+                    <Table.Cell>{incident.lockerCode}</Table.Cell>
+                    <Table.Cell>
+                      <div className="flex flex-col items-start gap-1">
+                        <WorkflowStageChip stage={incident.workflowStage} />
+                        {incident.activeDispatch?.status === 'EnRoute' &&
+                        incident.activeDispatch.estimatedArrivalAt ? (
+                          <span className="text-xs text-accent">
+                            Dự kiến{' '}
+                            {formatShortTime(
+                              incident.activeDispatch.estimatedArrivalAt,
+                            )}
+                          </span>
+                        ) : null}
+                      </div>
+                    </Table.Cell>
+                    <Table.Cell>
+                      {incident.assignedOperatorName ?? 'Chưa có'}
+                    </Table.Cell>
+                    <Table.Cell>
+                      <span
+                        className={
+                          incident.isOverdue
+                            ? 'text-xs font-semibold text-danger'
+                            : 'text-xs text-muted'
+                        }
+                      >
+                        {formatIncidentDateTime(incident.dueAt)}
+                        {incident.isOverdue ? ' · Quá hạn' : ''}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <IncidentStatusChip status={incident.status} />
+                    </Table.Cell>
+                    <Table.Cell>
+                      <Button
+                        aria-label={`Chi tiết sự cố ${incident.referenceCode}`}
+                        size="sm"
+                        variant="ghost"
+                        onPress={() => openIncidentById(incident.id)}
+                      >
+                        Chi tiết
+                        <ChevronRight aria-hidden="true" className="size-4" />
+                      </Button>
+                    </Table.Cell>
+                  </Table.Row>
+                ))}
+              </Table.Body>
+            </Table.Content>
+          </Table.ScrollContainer>
+        </Table>
+      </DataSurface>
     );
   };
 
   return (
-    <section className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-col gap-5">
+    <PageContainer className="min-w-0">
+      <PageHeader
+        description="Theo dõi, điều phối và xử lý sự cố tủ trong phạm vi phụ trách."
+        title="Quản lý sự cố"
+      />
       {summary ? (
         <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {[
-            { label: 'Mới tiếp nhận', value: summary.open, tone: 'text-accent' },
+            {
+              label: 'Mới tiếp nhận',
+              value: summary.open,
+              tone: 'accent' as const,
+            },
             {
               label: 'Đang xử lý',
               value: summary.investigating,
-              tone: 'text-warning',
+              tone: 'warning' as const,
             },
             {
               label: 'Chờ tới tủ',
               value: summary.queuedForSiteVisit,
-              tone: 'text-warning',
+              tone: 'warning' as const,
             },
             {
               label: 'Đang đến / Tại tủ',
               value: summary.enRoute + summary.onSite,
-              tone: 'text-accent',
+              tone: 'accent' as const,
             },
             {
               label: 'Quá hạn / Chuyển cấp',
               value: summary.overdue || summary.escalated,
-              tone: 'text-danger',
+              tone: 'danger' as const,
             },
             {
               label: 'Đã giải quyết',
               value: summary.resolved,
-              tone: 'text-success',
+              tone: 'success' as const,
             },
           ].map((kpi) => (
-            <Card key={kpi.label} className="min-w-0">
-              <Card.Content className="p-3.5">
-                <p className="break-words text-xs text-muted">{kpi.label}</p>
-                <p className={`mt-1 text-2xl font-bold ${kpi.tone}`}>
-                  {kpi.value}
-                </p>
-              </Card.Content>
-            </Card>
+            <StatTile
+              key={kpi.label}
+              label={kpi.label}
+              tone={kpi.tone}
+              value={kpi.value}
+            />
           ))}
         </div>
       ) : null}
@@ -885,7 +926,9 @@ export default function OperatorIncidentsPage() {
                   size="sm"
                   variant={statusFilter === target ? 'primary' : 'secondary'}
                   onPress={() =>
-                    setStatusFilter((prev) => (prev === target ? 'all' : target))
+                    setStatusFilter((prev) =>
+                      prev === target ? 'all' : target,
+                    )
                   }
                 >
                   {label}
@@ -938,9 +981,13 @@ export default function OperatorIncidentsPage() {
                   id: o.value,
                   label: o.label,
                 }))}
-                prefix={<Funnel aria-hidden="true" className="size-4 text-accent" />}
+                prefix={
+                  <Funnel aria-hidden="true" className="size-4 text-accent" />
+                }
                 value={statusFilter}
-                onChange={(value) => setStatusFilter(value as IncidentStatusFilter)}
+                onChange={(value) =>
+                  setStatusFilter(value as IncidentStatusFilter)
+                }
               />
             ) : null}
 
@@ -1032,7 +1079,8 @@ export default function OperatorIncidentsPage() {
                       <Alert status="warning">
                         <Alert.Content>
                           <Alert.Description>
-                            Chưa có nhân viên vận hành nào đang được phân công tại tủ này.
+                            Chưa có nhân viên vận hành nào đang được phân công
+                            tại tủ này.
                           </Alert.Description>
                         </Alert.Content>
                       </Alert>
@@ -1120,6 +1168,6 @@ export default function OperatorIncidentsPage() {
           refreshAll();
         }}
       />
-    </section>
+    </PageContainer>
   );
 }

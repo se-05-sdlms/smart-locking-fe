@@ -14,6 +14,7 @@ import TriangleExclamation from '@gravity-ui/icons/TriangleExclamation';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect } from 'react';
 
+import { PageContainer, PageHeader } from '@/components/ui/page-layout';
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import { ForecastPanel } from '@/components/admin/dashboard/forecast-panel';
 import {
@@ -614,28 +615,28 @@ export default function AdminDashboardPage() {
   }, [refreshForecast]);
 
   return (
-    <section className="flex w-full flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold">Tổng quan hệ thống</h2>
-          <p className="text-sm text-muted">
-            {state.data
-              ? `Cập nhật lúc ${dateTimeFormat.format(new Date(state.data.loadedAt))} (${TIME_ZONE})`
-              : 'Đang tải số liệu hệ thống...'}
-          </p>
-        </div>
-        <Button
-          isDisabled={state.status === 'loading'}
-          variant="secondary"
-          onPress={() => {
-            refresh();
-            refreshForecast();
-          }}
-        >
-          <ArrowRotateRight aria-hidden="true" className="size-4" />
-          Làm mới
-        </Button>
-      </div>
+    <PageContainer>
+      <PageHeader
+        actions={
+          <Button
+            isDisabled={state.status === 'loading'}
+            variant="secondary"
+            onPress={() => {
+              refresh();
+              refreshForecast();
+            }}
+          >
+            <ArrowRotateRight aria-hidden="true" className="size-4" />
+            Làm mới
+          </Button>
+        }
+        description={
+          state.data
+            ? `Cập nhật lúc ${dateTimeFormat.format(new Date(state.data.loadedAt))} (${TIME_ZONE})`
+            : 'Đang tải số liệu hệ thống...'
+        }
+        title="Tổng quan hệ thống"
+      />
 
       {state.status === 'error' ? (
         <Alert role="alert" status="danger">
@@ -673,6 +674,6 @@ export default function AdminDashboardPage() {
       ) : state.status === 'loading' ? (
         <DashboardSkeleton />
       ) : null}
-    </section>
+    </PageContainer>
   );
 }

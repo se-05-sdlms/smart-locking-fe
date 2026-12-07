@@ -34,6 +34,11 @@ import {
   formatOperationalRecordStatus,
   OPERATIONAL_RECORD_KIND_FILTERS,
 } from '@/constants/operational-record';
+import {
+  DataSurface,
+  PageContainer,
+  PageHeader,
+} from '@/components/ui/page-layout';
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import {
   formatRecordDateTime,
@@ -240,72 +245,81 @@ export default function OperatorOperationalHistoryPage() {
     }
 
     return (
-      <Table>
-        <Table.ScrollContainer>
-          <Table.Content aria-label="Lịch sử vận hành">
-            <Table.Header>
-              <Table.Column isRowHeader id="time">
-                Thời gian
-              </Table.Column>
-              <Table.Column id="kind">Loại</Table.Column>
-              <Table.Column id="code">Mã</Table.Column>
-              <Table.Column id="locker">Tủ</Table.Column>
-              <Table.Column id="status">Trạng thái / Kết quả</Table.Column>
-              <Table.Column id="summary">Nội dung</Table.Column>
-              <Table.Column id="action">Thao tác</Table.Column>
-            </Table.Header>
-            <Table.Body>
-              {page.items.map((record) => (
-                <Table.Row
-                  key={`${record.kind}-${record.id}`}
-                  id={`${record.kind}-${record.id}`}
-                >
-                  <Table.Cell>
-                    {formatRecordDateTime(record.occurredAt)}
-                  </Table.Cell>
-                  <Table.Cell>
-                    {formatOperationalRecordKind(record.kind)}
-                  </Table.Cell>
-                  <Table.Cell>
-                    <span className="block max-w-40 truncate">
-                      {record.code}
-                    </span>
-                  </Table.Cell>
-                  <Table.Cell>{record.lockerCode}</Table.Cell>
-                  <Table.Cell>
-                    {formatOperationalRecordStatus(record.kind, record.status)}
-                  </Table.Cell>
-                  <Table.Cell>
-                    <span className="block max-w-72 text-wrap">
-                      {record.summary}
-                    </span>
-                  </Table.Cell>
-                  <Table.Cell>
-                    {record.hasDetail ? (
-                      <Button
-                        aria-label={`Xem chi tiết ${formatOperationalRecordKind(record.kind)} ${record.code}`}
-                        size="sm"
-                        variant="ghost"
-                        onPress={() => openDetail(record)}
-                      >
-                        Chi tiết
-                        <ChevronRight aria-hidden="true" className="size-4" />
-                      </Button>
-                    ) : (
-                      <span className="text-sm text-muted">—</span>
-                    )}
-                  </Table.Cell>
-                </Table.Row>
-              ))}
-            </Table.Body>
-          </Table.Content>
-        </Table.ScrollContainer>
-      </Table>
+      <DataSurface>
+        <Table>
+          <Table.ScrollContainer>
+            <Table.Content aria-label="Lịch sử vận hành">
+              <Table.Header>
+                <Table.Column isRowHeader id="time">
+                  Thời gian
+                </Table.Column>
+                <Table.Column id="kind">Loại</Table.Column>
+                <Table.Column id="code">Mã</Table.Column>
+                <Table.Column id="locker">Tủ</Table.Column>
+                <Table.Column id="status">Trạng thái / Kết quả</Table.Column>
+                <Table.Column id="summary">Nội dung</Table.Column>
+                <Table.Column id="action">Thao tác</Table.Column>
+              </Table.Header>
+              <Table.Body>
+                {page.items.map((record) => (
+                  <Table.Row
+                    key={`${record.kind}-${record.id}`}
+                    id={`${record.kind}-${record.id}`}
+                  >
+                    <Table.Cell>
+                      {formatRecordDateTime(record.occurredAt)}
+                    </Table.Cell>
+                    <Table.Cell>
+                      {formatOperationalRecordKind(record.kind)}
+                    </Table.Cell>
+                    <Table.Cell>
+                      <span className="block max-w-40 truncate">
+                        {record.code}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell>{record.lockerCode}</Table.Cell>
+                    <Table.Cell>
+                      {formatOperationalRecordStatus(
+                        record.kind,
+                        record.status,
+                      )}
+                    </Table.Cell>
+                    <Table.Cell>
+                      <span className="block max-w-72 text-wrap">
+                        {record.summary}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell>
+                      {record.hasDetail ? (
+                        <Button
+                          aria-label={`Xem chi tiết ${formatOperationalRecordKind(record.kind)} ${record.code}`}
+                          size="sm"
+                          variant="ghost"
+                          onPress={() => openDetail(record)}
+                        >
+                          Chi tiết
+                          <ChevronRight aria-hidden="true" className="size-4" />
+                        </Button>
+                      ) : (
+                        <span className="text-sm text-muted">—</span>
+                      )}
+                    </Table.Cell>
+                  </Table.Row>
+                ))}
+              </Table.Body>
+            </Table.Content>
+          </Table.ScrollContainer>
+        </Table>
+      </DataSurface>
     );
   };
 
   return (
-    <section className="mx-auto flex w-full max-w-[1440px] flex-col gap-5">
+    <PageContainer>
+      <PageHeader
+        description="Tra cứu toàn bộ sự kiện gửi, nhận, bảo trì và thao tác ngăn tủ."
+        title="Lịch sử vận hành"
+      />
       <div className="grid gap-3 lg:grid-cols-[minmax(16rem,1fr)_12rem_13rem_10rem_10rem_auto] lg:items-end">
         <SearchField
           fullWidth
@@ -511,6 +525,6 @@ export default function OperatorOperationalHistoryPage() {
           </Modal.Container>
         </Modal.Backdrop>
       </Modal>
-    </section>
+    </PageContainer>
   );
 }

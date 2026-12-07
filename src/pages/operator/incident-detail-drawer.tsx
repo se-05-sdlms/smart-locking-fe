@@ -96,6 +96,7 @@ export function formatIncidentDateTime(value: string | null | undefined) {
 export function formatShortTime(value: string | null | undefined) {
   if (!value) return '—';
   const date = new Date(value);
+
   return Number.isNaN(date.getTime()) ? '—' : timeFormatter.format(date);
 }
 
@@ -119,11 +120,7 @@ export function IncidentStatusChip({
   return <DisplayChip display={INCIDENT_STATUS_DISPLAY[status]} />;
 }
 
-export function WorkflowStageChip({
-  stage,
-}: {
-  stage: IncidentWorkflowStage;
-}) {
+export function WorkflowStageChip({ stage }: { stage: IncidentWorkflowStage }) {
   return (
     <DisplayChip
       display={
@@ -137,7 +134,9 @@ export function WorkflowStageChip({
 export function PriorityChip({ priority }: { priority: IncidentPriority }) {
   return (
     <DisplayChip
-      display={INCIDENT_PRIORITY_DISPLAY[priority] ?? INCIDENT_PRIORITY_DISPLAY.Medium}
+      display={
+        INCIDENT_PRIORITY_DISPLAY[priority] ?? INCIDENT_PRIORITY_DISPLAY.Medium
+      }
     />
   );
 }
@@ -345,9 +344,11 @@ export function IncidentDetailDrawer({
   useEffect(() => {
     if (!isAdmin || !isOpen) return;
     const controller = new AbortController();
+
     void listActiveOperators(controller.signal)
       .then((list) => setOperators(list))
       .catch(() => undefined);
+
     return () => controller.abort();
   }, [isAdmin, isOpen]);
 
@@ -408,7 +409,9 @@ export function IncidentDetailDrawer({
   };
 
   const isReopeningEscalated =
-    isAdmin && incident?.status === 'Escalated' && transition === 'Investigating';
+    isAdmin &&
+    incident?.status === 'Escalated' &&
+    transition === 'Investigating';
   const transitionCopy = transition
     ? isReopeningEscalated
       ? {
@@ -446,6 +449,7 @@ export function IncidentDetailDrawer({
         transitionText,
         slaEscalationId,
       );
+
       applyUpdate(
         updated,
         transition === 'Investigating' && isAcknowledging
@@ -487,10 +491,13 @@ export function IncidentDetailDrawer({
   const handleRequestSiteVisit = () => {
     if (!incident) return;
     const reason = siteVisitReason.trim();
+
     if (!reason) {
       setActionError('Vui lòng nhập lý do cần nhân viên tới tủ.');
+
       return;
     }
+
     return runAction(async () => {
       applyUpdate(await requestIncidentSiteVisit(incident.id, reason));
       setSiteVisitPromptOpen(false);
@@ -504,7 +511,9 @@ export function IncidentDetailDrawer({
 
   const handleArriveDispatch = () => {
     const activeDispatch = incident?.activeDispatch;
+
     if (!incident || !activeDispatch) return;
+
     return runAction(async () => {
       await arriveLockerDispatch(activeDispatch.id);
       toast.success('Đã xác nhận có mặt tại tủ', {
@@ -518,8 +527,11 @@ export function IncidentDetailDrawer({
 
   const handleAssignOperator = () => {
     if (!incident || !selectedOperatorId) return;
+
     return runAction(async () => {
-      applyUpdate(await assignIncidentOperator(incident.id, selectedOperatorId));
+      applyUpdate(
+        await assignIncidentOperator(incident.id, selectedOperatorId),
+      );
       toast.success('Đã cập nhật người phụ trách sự cố', {
         indicator: <CircleCheck aria-hidden="true" className="size-5" />,
       });
@@ -535,8 +547,10 @@ export function IncidentDetailDrawer({
       const compartment = detail.compartments.find(
         (c) => c.id === incident.lockerCompartmentId,
       );
+
       if (!compartment) {
         setActionError('Không tìm thấy thông tin ngăn tủ để mở khẩn cấp.');
+
         return;
       }
       setUnlockTarget({ locker: detail, compartment });
@@ -563,19 +577,20 @@ export function IncidentDetailDrawer({
   const transitions: IncidentTransition[] = canClaimSlaEscalation
     ? ['Investigating']
     : incident
-    ? incident.allowedActions !== null
-      ? rawTransitions.filter((next) => {
-          if (next === 'Investigating') {
-            return incident.status === 'Open'
-              ? isAllowed('acknowledge')
-              : isAllowed('reopen');
-          }
-          if (next === 'Resolved') return isAllowed('resolve');
-          if (next === 'Escalated') return isAllowed('escalate');
-          return false;
-        })
-      : rawTransitions
-    : [];
+      ? incident.allowedActions !== null
+        ? rawTransitions.filter((next) => {
+            if (next === 'Investigating') {
+              return incident.status === 'Open'
+                ? isAllowed('acknowledge')
+                : isAllowed('reopen');
+            }
+            if (next === 'Resolved') return isAllowed('resolve');
+            if (next === 'Escalated') return isAllowed('escalate');
+
+            return false;
+          })
+        : rawTransitions
+      : [];
   const canAddAction = incident
     ? incident.allowedActions !== null
       ? incident.allowedActions.includes('add_note')
@@ -730,7 +745,8 @@ export function IncidentDetailDrawer({
                           {incident.activeDispatch.status === 'Queued' ? (
                             <p className="text-xs text-muted">
                               {incident.activeDispatch.operatorUserId &&
-                              incident.activeDispatch.operatorUserId !== user?.id ? (
+                              incident.activeDispatch.operatorUserId !==
+                                user?.id ? (
                                 <>
                                   Chuyến chờ đang do{' '}
                                   <strong>
@@ -743,18 +759,28 @@ export function IncidentDetailDrawer({
                                 !incident.activeDispatch.operatorUserId ? (
                                 'Chuyến đang chờ — Operator phụ trách tủ có thể tự bấm Bắt đầu đến tủ hoặc Admin giao chuyến.'
                               ) : isBlockedByMaintenance ? (
-                                incident.activeDispatch.operatorUserId === user?.id
-                                  ? 'Chuyến chờ đang giao cho bạn, nhưng phiếu này đang chờ hoàn tất phiếu bảo trì.'
-                                  : 'Phiếu này đang chờ hoàn tất phiếu bảo trì — chuyến chờ của tủ vẫn giữ cho các sự cố khác cùng tủ.'
+                                incident.activeDispatch.operatorUserId ===
+                                user?.id ? (
+                                  'Chuyến chờ đang giao cho bạn, nhưng phiếu này đang chờ hoàn tất phiếu bảo trì.'
+                                ) : (
+                                  'Phiếu này đang chờ hoàn tất phiếu bảo trì — chuyến chờ của tủ vẫn giữ cho các sự cố khác cùng tủ.'
+                                )
                               ) : incident.status === 'Open' ? (
-                                incident.activeDispatch.operatorUserId === user?.id
-                                  ? 'Chuyến chờ đang giao cho bạn — hãy bấm Tiếp nhận xử lý trước khi bắt đầu đến tủ.'
-                                  : 'Chuyến đang chờ xuất phát — hãy bấm Tiếp nhận xử lý trước khi bắt đầu đến tủ.'
+                                incident.activeDispatch.operatorUserId ===
+                                user?.id ? (
+                                  'Chuyến chờ đang giao cho bạn — hãy bấm Tiếp nhận xử lý trước khi bắt đầu đến tủ.'
+                                ) : (
+                                  'Chuyến đang chờ xuất phát — hãy bấm Tiếp nhận xử lý trước khi bắt đầu đến tủ.'
+                                )
                               ) : canStartSiteVisitInDrawer ? (
-                                incident.activeDispatch.operatorUserId === user?.id
-                                  ? 'Chuyến đã giao cho bạn — bấm Bắt đầu đến tủ và chọn giờ dự kiến khi xuất phát.'
-                                  : 'Chuyến đang chờ xuất phát — bạn có thể bấm Bắt đầu đến tủ và chọn giờ dự kiến.'
-                              ) : incident.activeDispatch.operatorUserId === user?.id ? (
+                                incident.activeDispatch.operatorUserId ===
+                                user?.id ? (
+                                  'Chuyến đã giao cho bạn — bấm Bắt đầu đến tủ và chọn giờ dự kiến khi xuất phát.'
+                                ) : (
+                                  'Chuyến đang chờ xuất phát — bạn có thể bấm Bắt đầu đến tủ và chọn giờ dự kiến.'
+                                )
+                              ) : incident.activeDispatch.operatorUserId ===
+                                user?.id ? (
                                 'Chuyến chờ đang giao cho bạn.'
                               ) : (
                                 'Chuyến đang chờ xuất phát.'
@@ -764,7 +790,8 @@ export function IncidentDetailDrawer({
 
                           {incident.activeDispatch.status === 'EnRoute' &&
                           incident.activeDispatch.operatorUserId &&
-                          incident.activeDispatch.operatorUserId !== user?.id ? (
+                          incident.activeDispatch.operatorUserId !==
+                            user?.id ? (
                             <p className="text-xs text-muted">
                               <strong>
                                 {incident.activeDispatch.operatorName ??
@@ -950,7 +977,8 @@ export function IncidentDetailDrawer({
                       </DetailRow>
                       {incident.linkedMaintenanceRequestId ? (
                         <DetailRow label="Phiếu bảo trì">
-                          #{incident.linkedMaintenanceRequestId
+                          #
+                          {incident.linkedMaintenanceRequestId
                             .replace(/-/g, '')
                             .slice(0, 8)
                             .toUpperCase()}
@@ -995,7 +1023,8 @@ export function IncidentDetailDrawer({
                           </Button>
                         ) : null}
 
-                        {canStartSiteVisitInDrawer && !incident.activeDispatch ? (
+                        {canStartSiteVisitInDrawer &&
+                        !incident.activeDispatch ? (
                           <Button
                             isDisabled={actionBusy}
                             size="sm"
@@ -1015,7 +1044,9 @@ export function IncidentDetailDrawer({
                             isDisabled={actionBusy}
                             size="sm"
                             variant="secondary"
-                            onPress={() => setSiteVisitPromptOpen((prev) => !prev)}
+                            onPress={() =>
+                              setSiteVisitPromptOpen((prev) => !prev)
+                            }
                           >
                             Yêu cầu đến tủ
                           </Button>
@@ -1148,7 +1179,8 @@ export function IncidentDetailDrawer({
                             }
                             onPress={() => openTransition(next)}
                           >
-                            {isAdmin && incident.status === 'Escalated' &&
+                            {isAdmin &&
+                            incident.status === 'Escalated' &&
                             next === 'Investigating'
                               ? 'Tiếp nhận điều tra'
                               : INCIDENT_TRANSITION_TEXT[next].button}
@@ -1312,6 +1344,7 @@ export function IncidentDetailDrawer({
         onSuccess={(updated) => {
           if (dispatchEtaMode === 'start_incident' && 'actions' in updated) {
             applyUpdate(updated, 'other');
+
             return;
           }
           reload();

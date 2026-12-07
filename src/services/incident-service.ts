@@ -143,6 +143,7 @@ export function mapDispatchSummary(
   dto: LockerDispatchSummaryDto | null | undefined,
 ): LockerDispatchSummary | null {
   if (!dto) return null;
+
   return {
     ...dto,
     status: toDispatchStatus(dto.status),
@@ -154,6 +155,7 @@ export function mapPlaybook(
   dto: IncidentPlaybookDto | null | undefined,
 ): IncidentPlaybook | null {
   if (!dto) return null;
+
   return {
     ...dto,
     handlingMode: toIncidentHandlingMode(dto.handlingMode),
@@ -165,6 +167,7 @@ export function mapIncidentListItem(
   dto: IncidentListItemDto,
 ): IncidentListItem {
   const status = toIncidentStatus(dto.status);
+
   return {
     id: dto.id,
     type: dto.type,
@@ -179,7 +182,8 @@ export function mapIncidentListItem(
     createdAt: dto.createdAt,
     updatedAt: dto.updatedAt,
     referenceCode:
-      dto.referenceCode || `INC-${dto.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`,
+      dto.referenceCode ||
+      `INC-${dto.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`,
     category: dto.category ?? null,
     priority: toIncidentPriority(dto.priority),
     handlingMode:
@@ -231,7 +235,9 @@ export function mapIncidentDetail(dto: IncidentDetailDto): IncidentDetail {
     linkedMaintenanceRequestId: dto.linkedMaintenanceRequestId ?? null,
     linkedMaintenanceStatus: dto.linkedMaintenanceStatus ?? null,
     nextActionLabel: dto.nextActionLabel ?? null,
-    allowedActions: Array.isArray(dto.allowedActions) ? dto.allowedActions : null,
+    allowedActions: Array.isArray(dto.allowedActions)
+      ? dto.allowedActions
+      : null,
     slaEscalationId: dto.slaEscalationId ?? null,
   };
 }
@@ -240,6 +246,7 @@ function mapDispatchIncidentItem(
   dto: LockerDispatchIncidentItemDto,
 ): LockerDispatchIncidentItem {
   const status = toIncidentStatus(dto.status);
+
   return {
     ...dto,
     priority: toIncidentPriority(dto.priority),
@@ -309,6 +316,7 @@ export function canAddIncidentAction(status: IncidentStatus, role?: string) {
   if (status === 'Escalated' && role !== undefined) {
     return role === 'Administrator' || role === 'admin';
   }
+
   return true;
 }
 
@@ -355,6 +363,7 @@ export async function listOperatorIncidents(
   extra?: IncidentListFilters,
 ): Promise<IncidentListItem[]> {
   const params = new URLSearchParams();
+
   if (filter !== 'all') params.set('status', filter);
   if (extra?.type) params.set('type', extra.type);
   if (extra?.assignedOperatorUserId)
@@ -379,9 +388,12 @@ export async function listOperatorIncidents(
 export async function getIncidentSummary(
   signal?: AbortSignal,
 ): Promise<IncidentSummaryDto> {
-  return await apiRequest<IncidentSummaryDto>('/api/operator/incidents/summary', {
-    signal,
-  });
+  return await apiRequest<IncidentSummaryDto>(
+    '/api/operator/incidents/summary',
+    {
+      signal,
+    },
+  );
 }
 
 export async function getIncidentDetail(
@@ -416,6 +428,7 @@ export async function updateIncidentStatus(
   expectedSlaEscalationId?: string,
 ): Promise<IncidentDetail> {
   const body = buildIncidentStatusRequest(transition, text);
+
   if (expectedSlaEscalationId)
     body.expectedSlaEscalationId = expectedSlaEscalationId;
   const response = await apiRequest<IncidentDetailDto>(
@@ -523,6 +536,7 @@ async function mutateDispatch(
     `/api/operator/dispatches/${encodeURIComponent(dispatchId)}/${suffix}`,
     { method, body: JSON.stringify(body) },
   );
+
   return mapDispatchQueueItem(response);
 }
 
@@ -678,6 +692,7 @@ export function getIncidentMutationErrorMessage(error: unknown) {
       if (error.message && /[\u00C0-\u1EF9]/.test(error.message)) {
         return error.message;
       }
+
       return 'Trạng thái sự cố đã thay đổi hoặc không cho phép thao tác này. Vui lòng tải lại.';
     }
   }
