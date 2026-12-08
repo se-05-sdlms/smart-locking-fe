@@ -33,6 +33,7 @@ import CircleCheck from '@gravity-ui/icons/CircleCheck';
 import CircleExclamation from '@gravity-ui/icons/CircleExclamation';
 import CirclePlus from '@gravity-ui/icons/CirclePlus';
 
+import { PageContainer, PageHeader } from '@/components/ui/page-layout';
 import { NotificationRulesCard } from '@/components/admin/policies/notification-rules-card';
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import { userManagementService } from '@/services/user-management-service';
@@ -881,32 +882,31 @@ export default function AdminSystemPoliciesPage() {
     : [];
 
   return (
-    <section className="flex w-full flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm text-muted">
-          Chính sách có phiên bản: phiên bản đang áp dụng không sửa được; tạo
-          phiên bản mới rồi áp dụng. Thời gian hiển thị theo múi giờ {TIME_ZONE}
-          .
-        </p>
-        <div className="ml-auto flex gap-2">
-          <Button
-            isDisabled={state.status === 'loading'}
-            variant="secondary"
-            onPress={refresh}
-          >
-            <ArrowRotateRight aria-hidden="true" className="size-4" />
-            Làm mới
-          </Button>
-          <Button
-            isDisabled={!state.data}
-            variant="primary"
-            onPress={openCreateForm}
-          >
-            <CirclePlus aria-hidden="true" className="size-4" />
-            Tạo phiên bản mới
-          </Button>
-        </div>
-      </div>
+    <PageContainer>
+      <PageHeader
+        actions={
+          <div className="flex gap-2">
+            <Button
+              isDisabled={state.status === 'loading'}
+              variant="secondary"
+              onPress={refresh}
+            >
+              <ArrowRotateRight aria-hidden="true" className="size-4" />
+              Làm mới
+            </Button>
+            <Button
+              isDisabled={!state.data}
+              variant="primary"
+              onPress={openCreateForm}
+            >
+              <CirclePlus aria-hidden="true" className="size-4" />
+              Tạo phiên bản mới
+            </Button>
+          </div>
+        }
+        description={`Chính sách có phiên bản: phiên bản đang áp dụng không sửa được; tạo phiên bản mới rồi áp dụng. Thời gian hiển thị theo múi giờ ${TIME_ZONE}.`}
+        title="Chính sách hệ thống"
+      />
 
       {state.status === 'loading' && !state.data ? (
         <Skeleton className="h-48 w-full rounded-2xl" />
@@ -1077,6 +1077,6 @@ export default function AdminSystemPoliciesPage() {
           </AlertDialog.Container>
         </AlertDialog.Backdrop>
       </AlertDialog>
-    </section>
+    </PageContainer>
   );
 }

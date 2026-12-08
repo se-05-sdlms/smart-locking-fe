@@ -29,6 +29,12 @@ import {
 } from './locker-shared';
 
 import {
+  DataSurface,
+  FilterBar,
+  PageContainer,
+  PageHeader,
+} from '@/components/ui/page-layout';
+import {
   LOCKER_LIST_FILTER_OPTIONS,
   LOCKER_PAGE_SIZE,
 } from '@/constants/operator-locker';
@@ -143,66 +149,83 @@ export default function OperatorLockersPage() {
     }
 
     return (
-      <Table>
-        <Table.ScrollContainer>
-          <Table.Content aria-label="Danh sách tủ được phân công">
-            <Table.Header>
-              <Table.Column isRowHeader id="code">
-                Mã tủ
-              </Table.Column>
-              <Table.Column id="address">Địa chỉ</Table.Column>
-              <Table.Column id="compartments">Ngăn hoạt động</Table.Column>
-              <Table.Column id="connection">Kết nối</Table.Column>
-              <Table.Column id="status">Vận hành</Table.Column>
-              <Table.Column id="lastSeen">Lần cuối kết nối</Table.Column>
-              <Table.Column id="action">Thao tác</Table.Column>
-            </Table.Header>
-            <Table.Body>
-              {pagedLockers.map((locker) => (
-                <Table.Row key={locker.id} id={locker.id}>
-                  <Table.Cell>
-                    <span className="font-semibold">{locker.code}</span>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <span className="block max-w-72 text-wrap">
-                      {locker.address}
-                    </span>
-                  </Table.Cell>
-                  <Table.Cell>
-                    {locker.activeCompartments}/{locker.totalCompartments}
-                  </Table.Cell>
-                  <Table.Cell>
-                    <ConnectionChip value={locker.connectionStatus} />
-                  </Table.Cell>
-                  <Table.Cell>
-                    <LockerStatusChip value={locker.operationalStatus} />
-                  </Table.Cell>
-                  <Table.Cell>
-                    {formatLockerDateTime(locker.lastSeenAt, 'Chưa kết nối')}
-                  </Table.Cell>
-                  <Table.Cell>
-                    <Button
-                      aria-label={`Xem chi tiết tủ ${locker.code}`}
-                      size="sm"
-                      variant="ghost"
-                      onPress={() => openLocker(locker)}
-                    >
-                      Xem chi tiết
-                      <ChevronRight aria-hidden="true" className="size-4" />
-                    </Button>
-                  </Table.Cell>
-                </Table.Row>
-              ))}
-            </Table.Body>
-          </Table.Content>
-        </Table.ScrollContainer>
-      </Table>
+      <DataSurface>
+        <Table>
+          <Table.ScrollContainer>
+            <Table.Content aria-label="Danh sách tủ được phân công">
+              <Table.Header>
+                <Table.Column isRowHeader id="code">
+                  Mã tủ
+                </Table.Column>
+                <Table.Column id="address">Địa chỉ</Table.Column>
+                <Table.Column id="compartments">Ngăn hoạt động</Table.Column>
+                <Table.Column id="connection">Kết nối</Table.Column>
+                <Table.Column id="status">Vận hành</Table.Column>
+                <Table.Column id="lastSeen">Lần cuối kết nối</Table.Column>
+                <Table.Column id="action">Thao tác</Table.Column>
+              </Table.Header>
+              <Table.Body>
+                {pagedLockers.map((locker) => (
+                  <Table.Row key={locker.id} id={locker.id}>
+                    <Table.Cell>
+                      <span className="font-semibold">{locker.code}</span>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <span className="block max-w-72 text-wrap">
+                        {locker.address}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell>
+                      {locker.activeCompartments}/{locker.totalCompartments}
+                    </Table.Cell>
+                    <Table.Cell>
+                      <ConnectionChip value={locker.connectionStatus} />
+                    </Table.Cell>
+                    <Table.Cell>
+                      <LockerStatusChip value={locker.operationalStatus} />
+                    </Table.Cell>
+                    <Table.Cell>
+                      {formatLockerDateTime(locker.lastSeenAt, 'Chưa kết nối')}
+                    </Table.Cell>
+                    <Table.Cell>
+                      <Button
+                        aria-label={`Xem chi tiết tủ ${locker.code}`}
+                        size="sm"
+                        variant="ghost"
+                        onPress={() => openLocker(locker)}
+                      >
+                        Xem chi tiết
+                        <ChevronRight aria-hidden="true" className="size-4" />
+                      </Button>
+                    </Table.Cell>
+                  </Table.Row>
+                ))}
+              </Table.Body>
+            </Table.Content>
+          </Table.ScrollContainer>
+        </Table>
+      </DataSurface>
     );
   };
 
   return (
-    <section className="mx-auto flex w-full max-w-[1440px] flex-col gap-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+    <PageContainer>
+      <PageHeader
+        actions={
+          <Button
+            isDisabled={state.status === 'loading'}
+            variant="secondary"
+            onPress={refresh}
+          >
+            <ArrowRotateRight aria-hidden="true" className="size-4" />
+            Làm mới
+          </Button>
+        }
+        description="Theo dõi kết nối, trạng thái vận hành và ngăn tủ trong phạm vi phụ trách."
+        title="Tủ được phân công"
+      />
+
+      <FilterBar>
         <SearchField
           fullWidth
           aria-label="Tìm theo mã tủ hoặc địa chỉ"
@@ -256,17 +279,7 @@ export default function OperatorLockersPage() {
             </ListBox>
           </Select.Popover>
         </Select>
-
-        <Button
-          className="sm:ml-auto"
-          isDisabled={state.status === 'loading'}
-          variant="secondary"
-          onPress={refresh}
-        >
-          <ArrowRotateRight aria-hidden="true" className="size-4" />
-          Làm mới
-        </Button>
-      </div>
+      </FilterBar>
 
       {state.status === 'error' && state.data ? (
         <LoadErrorAlert message={state.message} onRetry={reload} />
@@ -320,6 +333,6 @@ export default function OperatorLockersPage() {
           </Pagination.Content>
         </Pagination>
       ) : null}
-    </section>
+    </PageContainer>
   );
 }

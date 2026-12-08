@@ -1,9 +1,14 @@
 import type { AssignedLocker } from '@/services/operator-account-service';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Chip, Skeleton } from '@heroui/react';
+import { Chip, Skeleton } from '@heroui/react';
 import Boxes3 from '@gravity-ui/icons/Boxes3';
 
+import {
+  PageContainer,
+  PageHeader,
+  SectionCard,
+} from '@/components/ui/page-layout';
 import { useAuth } from '@/auth/auth-context';
 import { formatOptionalText } from '@/auth/account-display';
 import {
@@ -30,12 +35,12 @@ function AssignedLockersCard({
   onRetry: () => void;
 }) {
   return (
-    <Card>
-      <Card.Header className="flex-row items-center gap-3">
-        <Boxes3 aria-hidden="true" className="size-6 text-accent" />
-        <Card.Title>Phạm vi phụ trách</Card.Title>
-      </Card.Header>
-      <Card.Content className="gap-4">
+    <SectionCard
+      actions={<Boxes3 aria-hidden="true" className="size-5 text-accent" />}
+      description="Phân công tủ do Quản trị viên thực hiện và không thể thay đổi tại đây."
+      title="Phạm vi phụ trách"
+    >
+      <div className="flex flex-col gap-4">
         {state.status === 'loading' ? (
           <div
             aria-busy="true"
@@ -76,11 +81,8 @@ function AssignedLockersCard({
             ))}
           </ul>
         ) : null}
-        <p className="text-sm text-muted">
-          Phân công tủ do Quản trị viên thực hiện và không thể thay đổi tại đây.
-        </p>
-      </Card.Content>
-    </Card>
+      </div>
+    </SectionCard>
   );
 }
 
@@ -118,11 +120,15 @@ export default function OperatorSettingsPage() {
   );
 
   return (
-    <section className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+    <PageContainer className="max-w-5xl">
+      <PageHeader
+        description="Thông tin cá nhân, phạm vi phụ trách và bảo mật phiên đăng nhập."
+        title="Cài đặt tài khoản"
+      />
       {user ? <ProfileCard user={user} /> : null}
       <AssignedLockersCard state={lockers} onRetry={retryLockers} />
       <ChangePasswordCard />
       <SessionCard />
-    </section>
+    </PageContainer>
   );
 }

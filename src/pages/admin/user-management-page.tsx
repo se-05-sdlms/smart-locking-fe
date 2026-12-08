@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Tabs, toast } from '@heroui/react';
 import CirclePlus from '@gravity-ui/icons/CirclePlus';
 
+import { PageContainer, PageHeader } from '@/components/ui/page-layout';
 import { AccountStatusModal } from '@/components/admin/users/account-status-modal';
 import { CreateOperatorModal } from '@/components/admin/users/create-operator-modal';
 import { OperatorLockerAssignmentModal } from '@/components/admin/users/operator-locker-assignment-modal';
@@ -220,7 +221,22 @@ export default function UserManagementPage({
   );
 
   return (
-    <section className="mx-auto flex w-full max-w-[1440px] flex-col gap-5">
+    <PageContainer>
+      <PageHeader
+        actions={
+          role === 'LOCKER_OPERATOR' ? (
+            <Button
+              variant="primary"
+              onPress={() => setIsCreateOperatorOpen(true)}
+            >
+              <CirclePlus aria-hidden="true" className="size-4" />
+              Thêm nhân viên
+            </Button>
+          ) : undefined
+        }
+        description="Quản lý tài khoản nhân viên vận hành và cư dân trong hệ thống."
+        title="Quản lý người dùng"
+      />
       <Tabs
         align="start"
         selectedKey={role}
@@ -232,17 +248,6 @@ export default function UserManagementPage({
         }}
       >
         <UserManagementToolbar
-          actions={
-            role === 'LOCKER_OPERATOR' ? (
-              <Button
-                variant="primary"
-                onPress={() => setIsCreateOperatorOpen(true)}
-              >
-                <CirclePlus aria-hidden="true" className="size-4" />
-                Thêm nhân viên
-              </Button>
-            ) : undefined
-          }
           search={search}
           status={status}
           onSearchChange={handleSearchChange}
@@ -305,6 +310,6 @@ export default function UserManagementPage({
           setRetryCount((current) => current + 1);
         }}
       />
-    </section>
+    </PageContainer>
   );
 }

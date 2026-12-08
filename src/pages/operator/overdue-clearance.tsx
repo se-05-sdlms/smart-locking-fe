@@ -36,6 +36,11 @@ import TriangleExclamation from '@gravity-ui/icons/TriangleExclamation';
 import Xmark from '@gravity-ui/icons/Xmark';
 import { useNavigate, useParams } from 'react-router-dom';
 
+import {
+  DataSurface,
+  PageContainer,
+  PageHeader,
+} from '@/components/ui/page-layout';
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import { useOperationsRealtime } from '@/hooks/use-operations-realtime';
 import {
@@ -174,74 +179,80 @@ function OverdueListPage() {
     }
 
     return (
-      <Table>
-        <Table.ScrollContainer>
-          <Table.Content aria-label="Danh sách bưu kiện quá hạn">
-            <Table.Header>
-              <Table.Column isRowHeader id="parcel">
-                Mã bưu kiện
-              </Table.Column>
-              <Table.Column id="locker">Tủ / Ngăn</Table.Column>
-              <Table.Column id="stored">Gửi vào</Table.Column>
-              <Table.Column id="deadline">Hạn lưu tối đa</Table.Column>
-              <Table.Column id="past">Đã quá hạn</Table.Column>
-              <Table.Column id="status">Trạng thái</Table.Column>
-              <Table.Column id="action">Thao tác</Table.Column>
-            </Table.Header>
-            <Table.Body>
-              {parcels.map((parcel) => (
-                <Table.Row key={parcel.id} id={parcel.id}>
-                  <Table.Cell>
-                    <span className="font-semibold">{parcel.parcelCode}</span>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <span className="block font-medium">
-                      {parcel.lockerCode} · {parcel.compartmentCode}
-                    </span>
-                    <span className="block max-w-64 text-wrap text-xs text-muted">
-                      {parcel.lockerAddress}
-                    </span>
-                  </Table.Cell>
-                  <Table.Cell>
-                    {formatParcelDateTime(parcel.storedAt)}
-                  </Table.Cell>
-                  <Table.Cell>
-                    {formatParcelDateTime(parcel.maxStorageUntil)}
-                  </Table.Cell>
-                  <Table.Cell>
-                    <span className="font-semibold text-danger">
-                      {formatTimePastDeadline(parcel.maxStorageUntil)}
-                    </span>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <ParcelStatusChip status={parcel.status} />
-                  </Table.Cell>
-                  <Table.Cell>
-                    <Button
-                      aria-label={`Xem chi tiết bưu kiện ${parcel.parcelCode}`}
-                      size="sm"
-                      variant="ghost"
-                      onPress={() =>
-                        navigate(`/operator/overdue-clearance/${parcel.id}`, {
-                          state: { parcelCode: parcel.parcelCode },
-                        })
-                      }
-                    >
-                      Xem chi tiết
-                      <ChevronRight aria-hidden="true" className="size-4" />
-                    </Button>
-                  </Table.Cell>
-                </Table.Row>
-              ))}
-            </Table.Body>
-          </Table.Content>
-        </Table.ScrollContainer>
-      </Table>
+      <DataSurface>
+        <Table>
+          <Table.ScrollContainer>
+            <Table.Content aria-label="Danh sách bưu kiện quá hạn">
+              <Table.Header>
+                <Table.Column isRowHeader id="parcel">
+                  Mã bưu kiện
+                </Table.Column>
+                <Table.Column id="locker">Tủ / Ngăn</Table.Column>
+                <Table.Column id="stored">Gửi vào</Table.Column>
+                <Table.Column id="deadline">Hạn lưu tối đa</Table.Column>
+                <Table.Column id="past">Đã quá hạn</Table.Column>
+                <Table.Column id="status">Trạng thái</Table.Column>
+                <Table.Column id="action">Thao tác</Table.Column>
+              </Table.Header>
+              <Table.Body>
+                {parcels.map((parcel) => (
+                  <Table.Row key={parcel.id} id={parcel.id}>
+                    <Table.Cell>
+                      <span className="font-semibold">{parcel.parcelCode}</span>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <span className="block font-medium">
+                        {parcel.lockerCode} · {parcel.compartmentCode}
+                      </span>
+                      <span className="block max-w-64 text-wrap text-xs text-muted">
+                        {parcel.lockerAddress}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell>
+                      {formatParcelDateTime(parcel.storedAt)}
+                    </Table.Cell>
+                    <Table.Cell>
+                      {formatParcelDateTime(parcel.maxStorageUntil)}
+                    </Table.Cell>
+                    <Table.Cell>
+                      <span className="font-semibold text-danger">
+                        {formatTimePastDeadline(parcel.maxStorageUntil)}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <ParcelStatusChip status={parcel.status} />
+                    </Table.Cell>
+                    <Table.Cell>
+                      <Button
+                        aria-label={`Xem chi tiết bưu kiện ${parcel.parcelCode}`}
+                        size="sm"
+                        variant="ghost"
+                        onPress={() =>
+                          navigate(`/operator/overdue-clearance/${parcel.id}`, {
+                            state: { parcelCode: parcel.parcelCode },
+                          })
+                        }
+                      >
+                        Xem chi tiết
+                        <ChevronRight aria-hidden="true" className="size-4" />
+                      </Button>
+                    </Table.Cell>
+                  </Table.Row>
+                ))}
+              </Table.Body>
+            </Table.Content>
+          </Table.ScrollContainer>
+        </Table>
+      </DataSurface>
     );
   };
 
   return (
-    <section className="mx-auto flex w-full max-w-[1440px] flex-col gap-5">
+    <PageContainer>
+      <PageHeader
+        description="Lấy hàng quá hạn khỏi ngăn, chuyển về điểm thu hồi và xác nhận hoàn tất."
+        title="Xử lý hàng quá hạn"
+      />
       {queue.length ? (
         <Alert status="warning">
           <Alert.Indicator>
@@ -334,7 +345,7 @@ function OverdueListPage() {
       </Card>
 
       {renderTable()}
-    </section>
+    </PageContainer>
   );
 }
 

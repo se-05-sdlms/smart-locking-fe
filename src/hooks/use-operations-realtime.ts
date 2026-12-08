@@ -115,6 +115,7 @@ export function useOperationsRealtime(
 
         if (disposed) {
           await connection.stop();
+
           return;
         }
 

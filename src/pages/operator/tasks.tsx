@@ -30,6 +30,12 @@ import Xmark from '@gravity-ui/icons/Xmark';
 
 import { IncidentDetailDrawer } from './incident-detail-drawer';
 
+import {
+  DataSurface,
+  FilterBar,
+  PageContainer,
+  PageHeader,
+} from '@/components/ui/page-layout';
 import { useAuth } from '@/auth/auth-context';
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import {
@@ -469,13 +475,26 @@ export function OperatorTasksView({ mode }: { mode: 'operator' | 'admin' }) {
   };
 
   return (
-    <section className="flex w-full flex-col gap-5">
-      <p className="text-sm text-muted">
-        {canAct
-          ? 'Việc chưa xong ở các tủ bạn đang được phân công (kể cả phân công tạm). Mở công việc để xem và ghi bàn giao.'
-          : 'Toàn bộ việc chưa xong của hệ thống. Chỉ xem; Operator phụ trách tủ ghi và tiếp nhận bàn giao.'}
-      </p>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+    <PageContainer>
+      <PageHeader
+        actions={
+          <Button
+            isDisabled={state.status === 'loading'}
+            variant="secondary"
+            onPress={reload}
+          >
+            <ArrowRotateRight aria-hidden="true" className="size-4" />
+            Tải lại
+          </Button>
+        }
+        description={
+          canAct
+            ? 'Việc chưa xong ở các tủ bạn đang được phân công (kể cả phân công tạm). Mở công việc để xem và ghi bàn giao.'
+            : 'Toàn bộ việc chưa xong của hệ thống. Chỉ xem; Operator phụ trách tủ ghi và tiếp nhận bàn giao.'
+        }
+        title="Công việc đang mở"
+      />
+      <FilterBar className="items-end">
         <FilterSelect
           label="Tủ"
           options={[
@@ -497,101 +516,90 @@ export function OperatorTasksView({ mode }: { mode: 'operator' | 'admin' }) {
           value={kind || ALL}
           onChange={(id) => setKind(id === ALL ? '' : (id as TaskKind))}
         />
-        <Button
-          className="sm:ml-auto"
-          isDisabled={state.status === 'loading'}
-          variant="secondary"
-          onPress={reload}
-        >
-          <ArrowRotateRight aria-hidden="true" className="size-4" />
-          Tải lại
-        </Button>
-      </div>
+      </FilterBar>
 
       {state.status === 'error' ? (
         <ErrorAlert message={state.message} onRetry={reload} />
       ) : null}
 
-      <Card>
-        <Card.Content className="p-0">
-          <Table>
-            <Table.ScrollContainer>
-              <Table.Content
-                aria-label="Công việc đang mở"
-                onRowAction={(key) =>
-                  setOpen(rows.find((task) => taskKey(task) === key) ?? null)
+      <DataSurface>
+        <Table>
+          <Table.ScrollContainer>
+            <Table.Content
+              aria-label="Công việc đang mở"
+              onRowAction={(key) =>
+                setOpen(rows.find((task) => taskKey(task) === key) ?? null)
+              }
+            >
+              <Table.Header>
+                <Table.Column isRowHeader id="title">
+                  Công việc
+                </Table.Column>
+                <Table.Column id="kind">Loại</Table.Column>
+                <Table.Column id="locker">Tủ</Table.Column>
+                <Table.Column id="assignee">Người phụ trách</Table.Column>
+                <Table.Column id="priority">Ưu tiên</Table.Column>
+                <Table.Column id="status">Trạng thái</Table.Column>
+                <Table.Column id="due">Hạn</Table.Column>
+              </Table.Header>
+              <Table.Body
+                renderEmptyState={() =>
+                  state.status === 'loading' ? (
+                    <Skeleton className="m-4 h-8 rounded-lg" />
+                  ) : (
+                    <p className="p-6 text-center text-muted">
+                      Không có việc đang mở.
+                    </p>
+                  )
                 }
               >
-                <Table.Header>
-                  <Table.Column isRowHeader id="title">
-                    Công việc
-                  </Table.Column>
-                  <Table.Column id="kind">Loại</Table.Column>
-                  <Table.Column id="locker">Tủ</Table.Column>
-                  <Table.Column id="assignee">Người phụ trách</Table.Column>
-                  <Table.Column id="priority">Ưu tiên</Table.Column>
-                  <Table.Column id="status">Trạng thái</Table.Column>
-                  <Table.Column id="due">Hạn</Table.Column>
-                </Table.Header>
-                <Table.Body
-                  renderEmptyState={() =>
-                    state.status === 'loading' ? (
-                      <Skeleton className="m-4 h-8 rounded-lg" />
-                    ) : (
-                      <p className="p-6 text-center text-muted">
-                        Không có việc đang mở.
-                      </p>
-                    )
-                  }
-                >
-                  {rows.map((task) => (
-                    <Table.Row
-                      key={taskKey(task)}
-                      className="cursor-pointer"
-                      id={taskKey(task)}
-                    >
-                      <Table.Cell>
-                        <span className="line-clamp-2 max-w-96">
-                          {task.title}
-                        </span>
-                      </Table.Cell>
-                      <Table.Cell>
-                        {taskKindLabels[task.kind] ?? task.kind}
-                      </Table.Cell>
-                      <Table.Cell>{task.lockerCode}</Table.Cell>
-                      <Table.Cell>
-                        <span className="block max-w-56 break-words">
-                          {taskAssigneeLabel(task)}
-                        </span>
-                      </Table.Cell>
-                      <Table.Cell>
-                        <Chip
-                          color={priorityColor(task.priority)}
-                          size="sm"
-                          variant="soft"
-                        >
-                          {priorityLabel(task.priority)}
-                        </Chip>
-                      </Table.Cell>
-                      <Table.Cell>{taskStatusLabel(task.status)}</Table.Cell>
-                      <Table.Cell>
-                        <span
-                          className={
-                            isTaskOverdue(task) ? 'text-danger' : undefined
-                          }
-                        >
-                          {dateTime(task.dueAt)}
-                          {isTaskOverdue(task) ? ' · Quá hạn' : ''}
-                        </span>
-                      </Table.Cell>
-                    </Table.Row>
-                  ))}
-                </Table.Body>
-              </Table.Content>
-            </Table.ScrollContainer>
-          </Table>
-        </Card.Content>
-      </Card>
+                {rows.map((task) => (
+                  <Table.Row
+                    key={taskKey(task)}
+                    className="cursor-pointer"
+                    id={taskKey(task)}
+                  >
+                    <Table.Cell>
+                      <span className="line-clamp-2 max-w-96">
+                        {task.title}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell>
+                      {taskKindLabels[task.kind] ?? task.kind}
+                    </Table.Cell>
+                    <Table.Cell>{task.lockerCode}</Table.Cell>
+                    <Table.Cell>
+                      <span className="block max-w-56 break-words">
+                        {taskAssigneeLabel(task)}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <Chip
+                        color={priorityColor(task.priority)}
+                        size="sm"
+                        variant="soft"
+                      >
+                        {priorityLabel(task.priority)}
+                      </Chip>
+                    </Table.Cell>
+                    <Table.Cell>{taskStatusLabel(task.status)}</Table.Cell>
+                    <Table.Cell>
+                      <span
+                        className={
+                          isTaskOverdue(task) ? 'text-danger' : undefined
+                        }
+                      >
+                        {dateTime(task.dueAt)}
+                        {isTaskOverdue(task) ? ' · Quá hạn' : ''}
+                      </span>
+                    </Table.Cell>
+                  </Table.Row>
+                ))}
+              </Table.Body>
+            </Table.Content>
+          </Table.ScrollContainer>
+        </Table>
+      </DataSurface>
       {state.data?.hasMore ? (
         <Button
           className="self-center"
@@ -615,7 +623,7 @@ export function OperatorTasksView({ mode }: { mode: 'operator' | 'admin' }) {
           }}
         />
       ) : null}
-    </section>
+    </PageContainer>
   );
 }
 

@@ -19,6 +19,11 @@ import CircleCheck from '@gravity-ui/icons/CircleCheck';
 import CircleExclamation from '@gravity-ui/icons/CircleExclamation';
 import Xmark from '@gravity-ui/icons/Xmark';
 
+import {
+  DataSurface,
+  PageContainer,
+  PageHeader,
+} from '@/components/ui/page-layout';
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import {
   approvalImpact,
@@ -375,89 +380,85 @@ export default function AdminAccountChangesPage() {
   );
 
   return (
-    <section className="flex w-full flex-col gap-5">
-      <p className="text-sm text-muted">
-        Yêu cầu đổi tủ đăng ký hoặc số điện thoại do cư dân gửi từ ứng dụng. Chỉ
-        áp dụng khi hệ thống xác nhận đủ điều kiện; số mới luôn phải được cư dân
-        xác minh OTP.
-      </p>
+    <PageContainer>
+      <PageHeader
+        description="Yêu cầu đổi tủ đăng ký hoặc số điện thoại do cư dân gửi từ ứng dụng. Chỉ áp dụng khi hệ thống xác nhận đủ điều kiện; số mới luôn phải được cư dân xác minh OTP."
+        title="Yêu cầu thay đổi tài khoản"
+      />
       {state.status === 'error' ? (
         <ErrorAlert message={state.message} onRetry={reload} />
       ) : null}
-      <Card>
-        <Card.Content className="p-0">
-          <Table>
-            <Table.ScrollContainer>
-              <Table.Content
-                aria-label="Yêu cầu thay đổi tài khoản"
-                onRowAction={(key) => setOpenId(String(key))}
+      <DataSurface>
+        <Table>
+          <Table.ScrollContainer>
+            <Table.Content
+              aria-label="Yêu cầu thay đổi tài khoản"
+              onRowAction={(key) => setOpenId(String(key))}
+            >
+              <Table.Header>
+                <Table.Column isRowHeader id="resident">
+                  Cư dân
+                </Table.Column>
+                <Table.Column id="kind">Loại</Table.Column>
+                <Table.Column id="change">Hiện tại → đích</Table.Column>
+                <Table.Column id="status">Tiến độ</Table.Column>
+                <Table.Column id="conditions">Điều kiện</Table.Column>
+                <Table.Column id="created">Gửi lúc</Table.Column>
+              </Table.Header>
+              <Table.Body
+                renderEmptyState={() =>
+                  state.status === 'loading' ? (
+                    <Skeleton className="m-4 h-8 rounded-lg" />
+                  ) : (
+                    <p className="p-6 text-center text-muted">
+                      Chưa có yêu cầu nào.
+                    </p>
+                  )
+                }
               >
-                <Table.Header>
-                  <Table.Column isRowHeader id="resident">
-                    Cư dân
-                  </Table.Column>
-                  <Table.Column id="kind">Loại</Table.Column>
-                  <Table.Column id="change">Hiện tại → đích</Table.Column>
-                  <Table.Column id="status">Tiến độ</Table.Column>
-                  <Table.Column id="conditions">Điều kiện</Table.Column>
-                  <Table.Column id="created">Gửi lúc</Table.Column>
-                </Table.Header>
-                <Table.Body
-                  renderEmptyState={() =>
-                    state.status === 'loading' ? (
-                      <Skeleton className="m-4 h-8 rounded-lg" />
-                    ) : (
-                      <p className="p-6 text-center text-muted">
-                        Chưa có yêu cầu nào.
-                      </p>
-                    )
-                  }
-                >
-                  {(data?.items ?? []).map((change) => (
-                    <Table.Row
-                      key={change.id}
-                      className="cursor-pointer"
-                      id={change.id}
-                    >
-                      <Table.Cell>
-                        {lookup.residents.get(change.residentUserId) ??
-                          'Cư dân'}
-                      </Table.Cell>
-                      <Table.Cell>
-                        {changeKindLabels[change.kind] ?? change.kind}
-                      </Table.Cell>
-                      <Table.Cell>{describeChange(change, lookup)}</Table.Cell>
-                      <Table.Cell>
-                        <Chip
-                          color={changeStatusColor(change.status)}
-                          size="sm"
-                          variant="soft"
-                        >
-                          {changeStatusLabels[change.status] ?? change.status}
-                        </Chip>
-                      </Table.Cell>
-                      <Table.Cell>
-                        {canReview(change) ? (
-                          change.blockers.length ? (
-                            <span className="text-danger">
-                              {change.blockers.length} điều kiện chưa đạt
-                            </span>
-                          ) : (
-                            <span className="text-success">Đủ điều kiện</span>
-                          )
+                {(data?.items ?? []).map((change) => (
+                  <Table.Row
+                    key={change.id}
+                    className="cursor-pointer"
+                    id={change.id}
+                  >
+                    <Table.Cell>
+                      {lookup.residents.get(change.residentUserId) ?? 'Cư dân'}
+                    </Table.Cell>
+                    <Table.Cell>
+                      {changeKindLabels[change.kind] ?? change.kind}
+                    </Table.Cell>
+                    <Table.Cell>{describeChange(change, lookup)}</Table.Cell>
+                    <Table.Cell>
+                      <Chip
+                        color={changeStatusColor(change.status)}
+                        size="sm"
+                        variant="soft"
+                      >
+                        {changeStatusLabels[change.status] ?? change.status}
+                      </Chip>
+                    </Table.Cell>
+                    <Table.Cell>
+                      {canReview(change) ? (
+                        change.blockers.length ? (
+                          <span className="text-danger">
+                            {change.blockers.length} điều kiện chưa đạt
+                          </span>
                         ) : (
-                          '—'
-                        )}
-                      </Table.Cell>
-                      <Table.Cell>{dateTime(change.createdAt)}</Table.Cell>
-                    </Table.Row>
-                  ))}
-                </Table.Body>
-              </Table.Content>
-            </Table.ScrollContainer>
-          </Table>
-        </Card.Content>
-      </Card>
+                          <span className="text-success">Đủ điều kiện</span>
+                        )
+                      ) : (
+                        '—'
+                      )}
+                    </Table.Cell>
+                    <Table.Cell>{dateTime(change.createdAt)}</Table.Cell>
+                  </Table.Row>
+                ))}
+              </Table.Body>
+            </Table.Content>
+          </Table.ScrollContainer>
+        </Table>
+      </DataSurface>
       {data ? (
         <div className="flex items-center justify-end gap-2 text-sm text-muted">
           <span>
@@ -490,6 +491,6 @@ export default function AdminAccountChangesPage() {
           onClose={() => setOpenId(null)}
         />
       ) : null}
-    </section>
+    </PageContainer>
   );
 }

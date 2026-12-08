@@ -29,8 +29,8 @@ import {
 import ArrowRotateRight from '@gravity-ui/icons/ArrowRotateRight';
 import CircleCheck from '@gravity-ui/icons/CircleCheck';
 import CircleExclamation from '@gravity-ui/icons/CircleExclamation';
-import CirclePlus from '@gravity-ui/icons/CirclePlus';
 
+import { PageContainer, PageHeader } from '@/components/ui/page-layout';
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import {
   createPlan,
@@ -293,55 +293,54 @@ export default function AdminSubscriptionPlansPage() {
   };
 
   return (
-    <section className="flex w-full flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm text-muted">
-          Gói dịch vụ cho cư dân. Ngừng bán không xóa gói: lịch sử và quyền lợi
-          đã mua được giữ nguyên.
-        </p>
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Select
-            aria-label="Lọc theo trạng thái bán"
-            className="w-40"
-            value={filter}
-            variant="secondary"
-            onChange={(key) => setFilter(key as PlanSaleFilter)}
-          >
-            <Select.Trigger>
-              <Select.Value />
-              <Select.Indicator />
-            </Select.Trigger>
-            <Select.Popover>
-              <ListBox>
-                {SALE_FILTERS.map((item) => (
-                  <ListBox.Item
-                    key={item.id}
-                    id={item.id}
-                    textValue={item.label}
-                  >
-                    {item.label}
-                  </ListBox.Item>
-                ))}
-              </ListBox>
-            </Select.Popover>
-          </Select>
-          <Button
-            isDisabled={state.status === 'loading'}
-            variant="secondary"
-            onPress={refresh}
-          >
-            <ArrowRotateRight aria-hidden="true" className="size-4" />
-            Làm mới
-          </Button>
-          <Button
-            variant="primary"
-            onPress={() => setForm({ key: Date.now() })}
-          >
-            <CirclePlus aria-hidden="true" className="size-4" />
-            Tạo gói
-          </Button>
-        </div>
-      </div>
+    <PageContainer>
+      <PageHeader
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Select
+              aria-label="Lọc theo trạng thái bán"
+              className="w-40"
+              value={filter}
+              variant="secondary"
+              onChange={(key) => setFilter(key as PlanSaleFilter)}
+            >
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {SALE_FILTERS.map((item) => (
+                    <ListBox.Item
+                      key={item.id}
+                      id={item.id}
+                      textValue={item.label}
+                    >
+                      {item.label}
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
+            </Select>
+            <Button
+              isDisabled={state.status === 'loading'}
+              variant="secondary"
+              onPress={refresh}
+            >
+              <ArrowRotateRight aria-hidden="true" className="size-4" />
+              Làm mới
+            </Button>
+            <Button
+              variant="primary"
+              onPress={() => setForm({ key: Date.now() })}
+            >
+              Tạo gói mới
+            </Button>
+          </div>
+        }
+        description="Gói dịch vụ cho cư dân. Ngừng bán không xóa gói: lịch sử và quyền lợi đã mua được giữ nguyên."
+        title="Gói dịch vụ"
+      />
 
       {state.status === 'error' ? (
         <ErrorAlert message={state.message} onRetry={reload} />
@@ -499,6 +498,6 @@ export default function AdminSubscriptionPlansPage() {
           </AlertDialog.Container>
         </AlertDialog.Backdrop>
       </AlertDialog>
-    </section>
+    </PageContainer>
   );
 }

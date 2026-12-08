@@ -8,7 +8,6 @@ import { useMemo, useState } from 'react';
 import {
   Alert,
   Button,
-  Card,
   Chip,
   ListBox,
   Pagination,
@@ -26,6 +25,12 @@ import Magnifier from '@gravity-ui/icons/Magnifier';
 import Pencil from '@gravity-ui/icons/Pencil';
 import Xmark from '@gravity-ui/icons/Xmark';
 
+import {
+  DataSurface,
+  FilterBar,
+  PageContainer,
+  PageHeader,
+} from '@/components/ui/page-layout';
 import { LockerDetailDrawer } from '@/components/admin/lockers/locker-detail-drawer';
 import { LockerFormModal } from '@/components/admin/lockers/locker-form-modal';
 import {
@@ -276,8 +281,29 @@ export default function AdminLockersPage() {
   };
 
   return (
-    <section className="flex w-full flex-col gap-5">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+    <PageContainer>
+      <PageHeader
+        actions={
+          <div className="flex gap-2">
+            <Button
+              isDisabled={state.status === 'loading'}
+              variant="secondary"
+              onPress={refresh}
+            >
+              <ArrowRotateRight aria-hidden="true" className="size-4" />
+              Làm mới
+            </Button>
+            <Button variant="primary" onPress={openCreate}>
+              <CirclePlus aria-hidden="true" className="size-4" />
+              Thêm tủ
+            </Button>
+          </div>
+        }
+        description={`${filtered.length} tủ trong hệ thống`}
+        title="Quản lý tủ khóa"
+      />
+
+      <FilterBar>
         <SearchField
           fullWidth
           aria-label="Tìm tủ theo mã, địa chỉ hoặc mã thiết bị"
@@ -329,21 +355,7 @@ export default function AdminLockersPage() {
             </ListBox>
           </Select.Popover>
         </Select>
-        <div className="flex gap-2 lg:ml-auto">
-          <Button
-            isDisabled={state.status === 'loading'}
-            variant="secondary"
-            onPress={refresh}
-          >
-            <ArrowRotateRight aria-hidden="true" className="size-4" />
-            Làm mới
-          </Button>
-          <Button variant="primary" onPress={openCreate}>
-            <CirclePlus aria-hidden="true" className="size-4" />
-            Thêm tủ
-          </Button>
-        </div>
-      </div>
+      </FilterBar>
 
       {state.status === 'error' && state.data ? (
         <Alert role="alert" status="danger">
@@ -356,13 +368,7 @@ export default function AdminLockersPage() {
         </Alert>
       ) : null}
 
-      <Card>
-        <Card.Header className="flex-row items-center justify-between">
-          <Card.Title>Danh sách tủ</Card.Title>
-          <span className="text-sm text-muted">{filtered.length} tủ</span>
-        </Card.Header>
-        <Card.Content className="px-0 pb-0">{renderTable()}</Card.Content>
-      </Card>
+      <DataSurface>{renderTable()}</DataSurface>
 
       {detailId ? (
         <LockerDetailDrawer
@@ -389,6 +395,6 @@ export default function AdminLockersPage() {
           }}
         />
       ) : null}
-    </section>
+    </PageContainer>
   );
 }

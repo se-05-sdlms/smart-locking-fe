@@ -1,4 +1,7 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: boxora-apple-soft (brand) · redesign: full · v2.0.0 */
 @import "tailwindcss";
 @import "@heroui/styles";
+@import "./tokens.css";
+@import "./base.css";
 
 @custom-variant dark (&:is(.dark *));

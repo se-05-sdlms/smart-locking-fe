@@ -26,6 +26,7 @@ import CircleCheck from '@gravity-ui/icons/CircleCheck';
 import CircleExclamation from '@gravity-ui/icons/CircleExclamation';
 import CirclePlus from '@gravity-ui/icons/CirclePlus';
 
+import { PageContainer, PageHeader } from '@/components/ui/page-layout';
 import { useAuth } from '@/auth/auth-context';
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import { listAdminLockers } from '@/services/admin-locker-service';
@@ -613,28 +614,31 @@ export function OperatorAbsencesView({ mode }: { mode: Mode }) {
     .filter(needsAdminAction).length;
 
   return (
-    <section className="flex w-full flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm text-muted">
-          {isAdmin
+    <PageContainer>
+      <PageHeader
+        actions={
+          <>
+            <Button
+              isDisabled={state.status === 'loading'}
+              variant="secondary"
+              onPress={reload}
+            >
+              <ArrowRotateRight aria-hidden="true" className="size-4" />
+              Tải lại
+            </Button>
+            <Button variant="primary" onPress={() => setIsCreating(true)}>
+              <CirclePlus aria-hidden="true" className="size-4" />
+              Ghi nhận vắng mặt
+            </Button>
+          </>
+        }
+        description={
+          isAdmin
             ? 'Vắng mặt của Operator và người thay tại từng tủ. Hệ thống chỉ đề xuất theo khoảng cách giữa các tủ (không dùng GPS nhân viên hay thời gian đi đường); Admin duyệt hoặc chỉ định.'
-            : 'Báo vắng mặt để Admin sắp xếp người thay tại các tủ bạn quản lý.'}
-        </p>
-        <div className="ml-auto flex gap-2">
-          <Button
-            isDisabled={state.status === 'loading'}
-            variant="secondary"
-            onPress={reload}
-          >
-            <ArrowRotateRight aria-hidden="true" className="size-4" />
-            Tải lại
-          </Button>
-          <Button variant="primary" onPress={() => setIsCreating(true)}>
-            <CirclePlus aria-hidden="true" className="size-4" />
-            Ghi nhận vắng mặt
-          </Button>
-        </div>
-      </div>
+            : 'Báo vắng mặt để Admin sắp xếp người thay tại các tủ bạn quản lý.'
+        }
+        title="Quản lý vắng mặt"
+      />
 
       {isAdmin && pendingCount ? (
         <Alert status="warning">
@@ -756,7 +760,7 @@ export function OperatorAbsencesView({ mode }: { mode: Mode }) {
           onDone={replace}
         />
       ) : null}
-    </section>
+    </PageContainer>
   );
 }
 

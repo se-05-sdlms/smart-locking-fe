@@ -34,6 +34,7 @@ import CircleExclamation from '@gravity-ui/icons/CircleExclamation';
 import Xmark from '@gravity-ui/icons/Xmark';
 
 import { useAuth } from '@/auth/auth-context';
+import { PageContainer, PageHeader } from '@/components/ui/page-layout';
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import {
   assignCase,
@@ -880,12 +881,11 @@ export default function AdminPaymentReconciliationsPage() {
   );
 
   return (
-    <section className="flex w-full flex-col gap-5">
-      <p className="text-sm text-muted">
-        Tra cứu giao dịch phí lưu quá hạn và gói dịch vụ, xử lý phản ánh thanh
-        toán của cư dân. Trạng thái đã thanh toán chỉ được ghi nhận khi cổng
-        thanh toán xác minh.
-      </p>
+    <PageContainer>
+      <PageHeader
+        description="Tra cứu giao dịch phí lưu quá hạn và gói dịch vụ, xử lý phản ánh thanh toán của cư dân. Trạng thái đã thanh toán chỉ được ghi nhận khi cổng thanh toán xác minh."
+        title="Đối soát thanh toán"
+      />
       {error ? (
         <ErrorAlert message={`${error} Tên cư dân sẽ hiển thị dạng mã.`} />
       ) : null}
@@ -916,6 +916,6 @@ export default function AdminPaymentReconciliationsPage() {
           ) : null}
         </Tabs.Panel>
       </Tabs>
-    </section>
+    </PageContainer>
   );
 }

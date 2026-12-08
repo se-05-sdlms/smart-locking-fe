@@ -24,7 +24,7 @@ export default function NotFoundPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-6 py-10 text-foreground">
-      <section className="w-full max-w-lg rounded-2xl border border-default p-6 text-center sm:p-8">
+      <section className="w-full max-w-[420px] rounded-[26px] border border-border bg-surface p-8 text-center shadow-[var(--shadow-sheet)]">
         <p className="text-sm font-semibold text-accent">404</p>
         <h1 className="mt-2 text-2xl font-semibold">Không tìm thấy trang</h1>
         <p className="mt-3 text-sm text-muted">

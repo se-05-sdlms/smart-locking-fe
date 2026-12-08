@@ -51,6 +51,11 @@ import {
 } from './locker-shared';
 
 import {
+  DataSurface,
+  PageContainer,
+  PageHeader,
+} from '@/components/ui/page-layout';
+import {
   formatOperationalRecordKind,
   formatOperationalRecordStatus,
 } from '@/constants/operational-record';
@@ -126,43 +131,47 @@ function LockerHistoryTable({ lockerId }: { lockerId: string }) {
   }
 
   return (
-    <Table>
-      <Table.ScrollContainer>
-        <Table.Content aria-label="Lịch sử vận hành của tủ">
-          <Table.Header>
-            <Table.Column isRowHeader id="time">
-              Thời gian
-            </Table.Column>
-            <Table.Column id="kind">Loại</Table.Column>
-            <Table.Column id="code">Mã</Table.Column>
-            <Table.Column id="status">Trạng thái</Table.Column>
-            <Table.Column id="summary">Nội dung</Table.Column>
-          </Table.Header>
-          <Table.Body>
-            {state.data.map((item) => (
-              <Table.Row
-                key={`${item.kind}-${item.id}`}
-                id={`${item.kind}-${item.id}`}
-              >
-                <Table.Cell>{formatLockerDateTime(item.occurredAt)}</Table.Cell>
-                <Table.Cell>
-                  {formatOperationalRecordKind(item.kind)}
-                </Table.Cell>
-                <Table.Cell>{item.code}</Table.Cell>
-                <Table.Cell>
-                  {formatOperationalRecordStatus(item.kind, item.status)}
-                </Table.Cell>
-                <Table.Cell>
-                  <span className="block max-w-80 text-wrap">
-                    {item.summary}
-                  </span>
-                </Table.Cell>
-              </Table.Row>
-            ))}
-          </Table.Body>
-        </Table.Content>
-      </Table.ScrollContainer>
-    </Table>
+    <DataSurface>
+      <Table>
+        <Table.ScrollContainer>
+          <Table.Content aria-label="Lịch sử vận hành của tủ">
+            <Table.Header>
+              <Table.Column isRowHeader id="time">
+                Thời gian
+              </Table.Column>
+              <Table.Column id="kind">Loại</Table.Column>
+              <Table.Column id="code">Mã</Table.Column>
+              <Table.Column id="status">Trạng thái</Table.Column>
+              <Table.Column id="summary">Nội dung</Table.Column>
+            </Table.Header>
+            <Table.Body>
+              {state.data.map((item) => (
+                <Table.Row
+                  key={`${item.kind}-${item.id}`}
+                  id={`${item.kind}-${item.id}`}
+                >
+                  <Table.Cell>
+                    {formatLockerDateTime(item.occurredAt)}
+                  </Table.Cell>
+                  <Table.Cell>
+                    {formatOperationalRecordKind(item.kind)}
+                  </Table.Cell>
+                  <Table.Cell>{item.code}</Table.Cell>
+                  <Table.Cell>
+                    {formatOperationalRecordStatus(item.kind, item.status)}
+                  </Table.Cell>
+                  <Table.Cell>
+                    <span className="block max-w-80 text-wrap">
+                      {item.summary}
+                    </span>
+                  </Table.Cell>
+                </Table.Row>
+              ))}
+            </Table.Body>
+          </Table.Content>
+        </Table.ScrollContainer>
+      </Table>
+    </DataSurface>
   );
 }
 
@@ -298,7 +307,7 @@ export default function OperatorLockerDetailPage() {
     : null;
 
   return (
-    <section className="mx-auto flex w-full max-w-[1440px] flex-col gap-8">
+    <PageContainer>
       {isQrOpen ? (
         <LockerQrModal
           lockerAddress={locker.address}
@@ -316,43 +325,46 @@ export default function OperatorLockerDetailPage() {
           onClose={() => setLockerStatusDialog(0)}
         />
       ) : null}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex flex-wrap items-center gap-3">
-          <Typography type="h3">{locker.code}</Typography>
-          <ConnectionChip value={locker.connectionStatus} />
-          <LockerStatusChip value={locker.operationalStatus} />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {lockerStatusTarget ? (
-            <Button
-              variant={
-                lockerStatusTarget === 'OutOfService'
-                  ? 'danger-soft'
-                  : 'primary'
-              }
-              onPress={() => setLockerStatusDialog((key) => key + 1)}
-            >
-              <PowerIcon aria-hidden="true" className="size-4" />
-              {LOCKER_STATUS_ACTION_TEXT[lockerStatusTarget].button}
+      <PageHeader
+        actions={
+          <>
+            {lockerStatusTarget ? (
+              <Button
+                variant={
+                  lockerStatusTarget === 'OutOfService'
+                    ? 'danger-soft'
+                    : 'primary'
+                }
+                onPress={() => setLockerStatusDialog((key) => key + 1)}
+              >
+                <PowerIcon aria-hidden="true" className="size-4" />
+                {LOCKER_STATUS_ACTION_TEXT[lockerStatusTarget].button}
+              </Button>
+            ) : null}
+            <Button variant="secondary" onPress={() => setIsQrOpen(true)}>
+              <Qrcode aria-hidden="true" className="size-4" />
+              Mã QR
             </Button>
-          ) : null}
-          <Button variant="secondary" onPress={() => setIsQrOpen(true)}>
-            <Qrcode aria-hidden="true" className="size-4" />
-            Mã QR
-          </Button>
-          <Button variant="secondary" onPress={historyState.open}>
-            <ClockArrowRotateLeft aria-hidden="true" className="size-4" />
-            Lịch sử vận hành
-          </Button>
-          <Button
-            isDisabled={state.status === 'loading'}
-            variant="secondary"
-            onPress={refresh}
-          >
-            <ArrowRotateRight aria-hidden="true" className="size-4" />
-            Làm mới
-          </Button>
-        </div>
+            <Button variant="secondary" onPress={historyState.open}>
+              <ClockArrowRotateLeft aria-hidden="true" className="size-4" />
+              Lịch sử vận hành
+            </Button>
+            <Button
+              isDisabled={state.status === 'loading'}
+              variant="secondary"
+              onPress={refresh}
+            >
+              <ArrowRotateRight aria-hidden="true" className="size-4" />
+              Làm mới
+            </Button>
+          </>
+        }
+        description={locker.address}
+        title={locker.code}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <ConnectionChip value={locker.connectionStatus} />
+        <LockerStatusChip value={locker.operationalStatus} />
       </div>
 
       {state.status === 'error' ? (
@@ -816,6 +828,6 @@ export default function OperatorLockerDetailPage() {
           </Modal.Container>
         </Modal.Backdrop>
       </Modal>
-    </section>
+    </PageContainer>
   );
 }

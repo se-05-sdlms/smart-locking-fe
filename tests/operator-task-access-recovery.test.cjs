@@ -49,8 +49,8 @@ function harness(initialTasks) {
       return { items: [task('b')], hasMore: false };
     } };
     if (cache.has(name)) return cache.get(name).exports;
-    assert.ok(['@/pages/operator/tasks', '@/hooks/use-async-resource', '@/services/operator-task-service', '@/constants/error-codes'].includes(name));
-    const extension = name.includes('/pages/') ? 'tsx' : 'ts';
+    assert.ok(['@/pages/operator/tasks', '@/components/ui/page-layout', '@/hooks/use-async-resource', '@/services/operator-task-service', '@/constants/error-codes'].includes(name));
+    const extension = name.includes('/pages/') || name.includes('/components/') ? 'tsx' : 'ts';
     const code = ts.transpileModule(readFileSync(path.join(__dirname, '..', 'src', `${name.slice(2)}.${extension}`), 'utf8'), {
       compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
     }).outputText;
@@ -69,7 +69,7 @@ function find(node, predicate) {
   if (!node || typeof node !== 'object') return undefined;
   if (Array.isArray(node)) { for (const child of node) { const match = find(child, predicate); if (match) return match; } return undefined; }
   if (predicate(node)) return node;
-  return find(node.props?.children, predicate);
+  return find(node.props?.children, predicate) ?? find(node.props?.actions, predicate);
 }
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 

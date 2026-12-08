@@ -1,7 +1,14 @@
-import { Button, Card, Chip, Typography } from '@heroui/react';
+import { Button, Chip } from '@heroui/react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import {
+  PageContainer,
+  PageHeader,
+  SectionCard,
+  StatStrip,
+  StatTile,
+} from '@/components/ui/page-layout';
 import { useOperationsRealtime } from '@/hooks/use-operations-realtime';
 import { useLockerAlerts } from '@/hooks/use-locker-alerts';
 import { CONNECTION_STATUS_DISPLAY } from '@/constants/operator-locker';
@@ -52,77 +59,76 @@ export default function OperatorDashboardPage() {
   );
 
   return (
-    <section className="flex flex-col gap-6">
-      <div>
-        <Typography type="h2">Vận hành locker</Typography>
-        <p className="text-muted">
-          Trạng thái trực tiếp trong phạm vi được phân công.
-        </p>
-      </div>
-      {error ? <p className="text-danger">{error}</p> : null}
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[
-          ['Tủ được giao', lockers.length],
-          ['Ngăn hoạt động', available],
-          ['Sự cố cần xử lý', incidents],
-        ].map(([label, value]) => (
-          <Card key={String(label)}>
-            <Card.Content className="gap-2 py-6">
-              <span className="text-sm text-muted">{label}</span>
-              <strong className="text-4xl">{value}</strong>
-            </Card.Content>
-          </Card>
-        ))}
-      </div>
+    <PageContainer>
+      <PageHeader
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              onPress={() => navigate('/operator/overdue-clearance')}
+            >
+              Xử lý hàng quá hạn ({parcels})
+            </Button>
+            <Button onPress={() => navigate('/operator/maintenance')}>
+              Quản lý bảo trì
+            </Button>
+          </>
+        }
+        description="Trạng thái trực tiếp trong phạm vi được phân công."
+        title="Vận hành locker"
+      />
+      {error ? (
+        <div className="rounded-[16px] border border-danger/20 bg-danger/10 px-4 py-3 text-sm text-danger">
+          {error}
+        </div>
+      ) : null}
+      <StatStrip columns={3}>
+        <StatTile label="Tủ được giao" value={lockers.length} />
+        <StatTile label="Ngăn hoạt động" tone="success" value={available} />
+        <StatTile
+          label="Sự cố cần xử lý"
+          tone={incidents > 0 ? 'danger' : 'default'}
+          value={incidents}
+        />
+      </StatStrip>
       <div className="grid gap-4 lg:grid-cols-2">
         {lockers.map((locker) => (
-          <Card key={locker.id}>
-            <Card.Header className="flex-row items-start justify-between">
-              <div>
-                <Card.Title>{locker.code}</Card.Title>
-                <Card.Description>{locker.address}</Card.Description>
-              </div>
+          <SectionCard
+            key={locker.id}
+            actions={
               <Chip
                 color={CONNECTION_STATUS_DISPLAY[locker.connection].color}
                 variant="soft"
               >
                 {CONNECTION_STATUS_DISPLAY[locker.connection].label}
               </Chip>
-            </Card.Header>
-            <Card.Content className="grid grid-cols-3 gap-3 pb-6 text-center">
-              <div>
-                <strong className="block text-2xl">
+            }
+            description={locker.address}
+            title={locker.code}
+          >
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="rounded-[14px] bg-surface-secondary px-3 py-3">
+                <strong className="block text-2xl font-semibold tabular-nums text-foreground">
                   {locker.activeCompartments}
                 </strong>
                 <span className="text-xs text-muted">Ngăn hoạt động</span>
               </div>
-              <div>
-                <strong className="block text-2xl">
+              <div className="rounded-[14px] bg-surface-secondary px-3 py-3">
+                <strong className="block text-2xl font-semibold tabular-nums text-foreground">
                   {locker.storedParcels}
                 </strong>
                 <span className="text-xs text-muted">Kiện đang lưu</span>
               </div>
-              <div>
-                <strong className="block text-2xl">
+              <div className="rounded-[14px] bg-surface-secondary px-3 py-3">
+                <strong className="block text-2xl font-semibold tabular-nums text-foreground">
                   {locker.openIncidents}
                 </strong>
                 <span className="text-xs text-muted">Sự cố mở</span>
               </div>
-            </Card.Content>
-          </Card>
+            </div>
+          </SectionCard>
         ))}
       </div>
-      <div className="flex gap-3">
-        <Button onPress={() => navigate('/operator/maintenance')}>
-          Quản lý bảo trì
-        </Button>
-        <Button
-          variant="secondary"
-          onPress={() => navigate('/operator/overdue-clearance')}
-        >
-          Xử lý hàng quá hạn ({parcels})
-        </Button>
-      </div>
-    </section>
+    </PageContainer>
   );
 }
